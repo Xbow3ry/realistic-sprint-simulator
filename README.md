@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://maks3592.github.io/realistic-sprint-simulator/">
+<a href="https://xbow3ry.github.io/realistic-sprint-simulator/">
 <img src="docs/brand/logo.png" alt="Realistic Sprint Simulator" width="640">
 </a>
 
@@ -8,13 +8,13 @@
 
 Мобильная игра про бег на 60, 100, 150 и 200 метров. Одна кнопка, настоящая усталость и обмороки.
 
-[![Скачать на сайте](https://img.shields.io/badge/%E2%AC%87%20%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-%D0%BD%D0%B0%20%D1%81%D0%B0%D0%B9%D1%82%D0%B5-ff5a36?style=for-the-badge)](https://maks3592.github.io/realistic-sprint-simulator/)
-[![Скачиваний с сайта](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fabacus.jasoncameron.dev%2Fget%2Fmaks3592-realistic-sprint-simulator%2Fdownloads&query=%24.value&label=%D1%81%D0%BA%D0%B0%D1%87%D0%B8%D0%B2%D0%B0%D0%BD%D0%B8%D0%B9%20%D1%81%20%D1%81%D0%B0%D0%B9%D1%82%D0%B0&color=ff5a36&style=for-the-badge)](https://maks3592.github.io/realistic-sprint-simulator/#download)
+[![Скачать на сайте](https://img.shields.io/badge/%E2%AC%87%20%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-%D0%BD%D0%B0%20%D1%81%D0%B0%D0%B9%D1%82%D0%B5-ff5a36?style=for-the-badge)](https://xbow3ry.github.io/realistic-sprint-simulator/)
+[![Скачиваний с сайта](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fabacus.jasoncameron.dev%2Fget%2Fmaks3592-realistic-sprint-simulator%2Fdownloads&query=%24.value&label=%D1%81%D0%BA%D0%B0%D1%87%D0%B8%D0%B2%D0%B0%D0%BD%D0%B8%D0%B9%20%D1%81%20%D1%81%D0%B0%D0%B9%D1%82%D0%B0&color=ff5a36&style=for-the-badge)](https://xbow3ry.github.io/realistic-sprint-simulator/#download)
 
-[![Сайт](https://img.shields.io/badge/%D1%81%D0%B0%D0%B9%D1%82-%D0%BE%D0%BD%D0%BB%D0%B0%D0%B9%D0%BD-3DDC84)](https://maks3592.github.io/realistic-sprint-simulator/)
-[![Релиз](https://img.shields.io/github/v/release/maks3592/realistic-sprint-simulator?include_prereleases&label=%D1%80%D0%B5%D0%BB%D0%B8%D0%B7&color=3DDC84)](https://github.com/maks3592/realistic-sprint-simulator/releases/latest)
-[![Сборка](https://img.shields.io/github/actions/workflow/status/maks3592/realistic-sprint-simulator/build-apk.yml?label=%D1%81%D0%B1%D0%BE%D1%80%D0%BA%D0%B0)](https://github.com/maks3592/realistic-sprint-simulator/actions/workflows/build-apk.yml)
-[![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)](https://maks3592.github.io/realistic-sprint-simulator/#download)
+[![Сайт](https://img.shields.io/badge/%D1%81%D0%B0%D0%B9%D1%82-%D0%BE%D0%BD%D0%BB%D0%B0%D0%B9%D0%BD-3DDC84)](https://xbow3ry.github.io/realistic-sprint-simulator/)
+[![Релиз](https://img.shields.io/github/v/release/Xbow3ry/realistic-sprint-simulator?include_prereleases&label=%D1%80%D0%B5%D0%BB%D0%B8%D0%B7&color=3DDC84)](https://github.com/Xbow3ry/realistic-sprint-simulator/releases/latest)
+[![Сборка](https://img.shields.io/github/actions/workflow/status/Xbow3ry/realistic-sprint-simulator/build-apk.yml?label=%D1%81%D0%B1%D0%BE%D1%80%D0%BA%D0%B0)](https://github.com/Xbow3ry/realistic-sprint-simulator/actions/workflows/build-apk.yml)
+[![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)](https://xbow3ry.github.io/realistic-sprint-simulator/#download)
 [![Three.js](https://img.shields.io/badge/Three.js-r128-000000?logo=three.js&logoColor=white)](https://threejs.org/)
 [![Capacitor](https://img.shields.io/badge/Capacitor-6-119EFF?logo=capacitor&logoColor=white)](https://capacitorjs.com/)
 
@@ -36,7 +36,7 @@
 
 Проще всего с сайта, там же видно, сколько людей уже скачали:
 
-**👉 [maks3592.github.io/realistic-sprint-simulator](https://maks3592.github.io/realistic-sprint-simulator/)**
+**👉 [xbow3ry.github.io/realistic-sprint-simulator](https://xbow3ry.github.io/realistic-sprint-simulator/)**
 
 1. Открой сайт на телефоне и нажми **«Скачать APK»**. Появится панель с прогрессом, файл весит около 4 МБ
 2. Открой скачанный `RealisticSprintSimulator.apk` из загрузок
@@ -46,7 +46,7 @@
 <details>
 <summary>Другие способы</summary>
 
-- Прямая ссылка на свежую сборку: [Releases](https://github.com/maks3592/realistic-sprint-simulator/releases/latest)
+- Прямая ссылка на свежую сборку: [Releases](https://github.com/Xbow3ry/realistic-sprint-simulator/releases/latest)
 - Каждый пуш в `main` собирает APK в GitHub Actions, обновляет релиз `latest` и выкладывает его на сайт. Руками ничего собирать не нужно
 
 </details>
@@ -89,7 +89,7 @@
 | 150 м | 14,35 с | Усейн Болт, 2009 |
 | 200 м | 19,19 с | Усейн Болт, 2009 |
 
-На [сайте](https://maks3592.github.io/realistic-sprint-simulator/#records) у каждого рекорда есть своя история, а калькулятор покажет, где ты со своим временем.
+На [сайте](https://xbow3ry.github.io/realistic-sprint-simulator/#records) у каждого рекорда есть своя история, а калькулятор покажет, где ты со своим временем.
 
 ## 🛠 Как устроено
 
