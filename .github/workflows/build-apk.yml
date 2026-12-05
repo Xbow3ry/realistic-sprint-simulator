@@ -44,10 +44,12 @@ jobs:
 
       - name: Максимальная частота кадров
         run: |
-          mkdir -p android/app/src/main/java/com/maks3592/sprint
-          cat > android/app/src/main/java/com/maks3592/sprint/MainActivity.java <<'EOF'
-          package com.maks3592.sprint;
-
+          app_id="$(node -p "require('./capacitor.config.json').appId")"
+          activity_path="android/app/src/main/java/${app_id//./\/}/MainActivity.java"
+          test -f "$activity_path"
+          {
+            printf 'package %s;\n\n' "$app_id"
+            cat <<'EOF'
           import android.os.Build;
           import android.os.Bundle;
           import android.view.Display;
@@ -75,6 +77,7 @@ jobs:
               }
           }
           EOF
+          } > "$activity_path"
 
       - name: Синхронизация
         run: npx cap sync android

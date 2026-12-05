@@ -10,7 +10,7 @@
     };
 
     var STATS_API = 'https://abacus.jasoncameron.dev';
-    var STATS_NS = 'maks3592-realistic-sprint-simulator';
+    var STATS_NS = 'xbow3ry-realistic-sprint-simulator';
 
     function plural(n) {
         var m10 = n % 10, m100 = n % 100;
