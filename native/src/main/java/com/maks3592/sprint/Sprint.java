@@ -65,11 +65,22 @@ public class Sprint extends Activity {
         game.addJavascriptInterface(new Photos(), "SprintPhotos");
         updates = new Updates(this);
         game.addJavascriptInterface(updates, "SprintUpdates");
-        game.setOnApplyWindowInsetsListener((v, insets) -> {
-            v.setPadding(0, insets.getSystemWindowInsetTop(), 0, insets.getSystemWindowInsetBottom());
-            return insets;
+        android.widget.FrameLayout viewport = new android.widget.FrameLayout(this);
+        viewport.setBackgroundColor(0xff0b1120);
+        viewport.addView(game, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        viewport.setOnApplyWindowInsetsListener((v, insets) -> {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets safe = insets.getInsets(android.view.WindowInsets.Type.systemBars()
+                    | android.view.WindowInsets.Type.displayCutout() | android.view.WindowInsets.Type.ime());
+                v.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+                return android.view.WindowInsets.CONSUMED;
+            }
+            v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            return insets.consumeSystemWindowInsets();
         });
-        setContentView(game);
+        setContentView(viewport);
+        viewport.requestApplyInsets();
         game.loadUrl("file:///android_asset/index.html");
         updates.check(false);
     }
