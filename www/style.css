@@ -61,6 +61,7 @@ h1, h2, p { margin: 0; }
 }
 .screen { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
 .screen[hidden] { display: none; }
+.exit-toast { position: absolute; z-index: 5; inset-inline: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); margin: 0 auto; width: fit-content; max-width: calc(100% - 32px); padding: 10px 16px; border: 1px solid var(--line); border-radius: 14px; background: #151e32; color: var(--ink); text-align: center; pointer-events: none; }
 .grow { flex: 1; min-height: 0; }
 .label { font: 600 12px var(--f-body); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
 .card {
