@@ -884,7 +884,18 @@ function homeCamTarget() {
 }
 
 const screens = ['home', 'train', 'race', 'result', 'jump', 'help', 'rope', 'club'];
+let activeScreen = 'home';
+let exitTimer = 0;
+
+function cancelExit() {
+  clearTimeout(exitTimer);
+  exitTimer = 0;
+  $('exitToast').hidden = true;
+}
+
 function show(n) {
+  cancelExit();
+  activeScreen = n;
   screens.forEach(s => { $('s-' + s).hidden = (s !== n); });
 }
 
@@ -2043,6 +2054,31 @@ if(window.SprintUpdates){
 }
 $('clubBtn').onclick=()=>{clubUI.render();show('club');};
 $('clubBack').onclick=()=>{clubUI.cancelDrill();trackDist=0;if(renderer)enterHome();else {show('home');renderHome();}};
+window.sprintBack = () => {
+  if (activeScreen === 'home') {
+    if (exitTimer) {
+      cancelExit();
+      persist();
+      return true;
+    }
+    $('exitToast').hidden = false;
+    exitTimer = setTimeout(cancelExit, 2500);
+    return false;
+  }
+
+  const backButton = {train:'trBack', help:'hpBack', jump:'jmBack', rope:'rpBack', club:'clubBack', result:'resMenu'};
+  const fromRace = activeScreen === 'race' || activeScreen === 'result';
+  const practice = fromRace && race.attempt?.practice;
+  if (activeScreen === 'race') {
+    race.token++;
+    enterHome();
+  } else {
+    $(backButton[activeScreen]).click();
+  }
+  if (practice) $('clubBtn').click();
+  return false;
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden) cancelExit(); });
 function finishPhoto(src,dist,time){
   const image=new Image();image.onload=()=>{
     const c=document.createElement('canvas');c.width=image.width;c.height=image.height;

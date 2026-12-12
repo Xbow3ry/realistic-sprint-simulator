@@ -83,6 +83,18 @@ public class Sprint extends Activity {
         viewport.requestApplyInsets();
         game.loadUrl("file:///android_asset/index.html");
         updates.check(false);
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::gameBack);
+        }
+    }
+
+    @Override public void onBackPressed() { gameBack(); }
+
+    private void gameBack() {
+        game.evaluateJavascript("typeof window.sprintBack === 'function' && window.sprintBack()", result -> {
+            if ("true".equals(result) && !isFinishing()) finish();
+        });
     }
 
     @Override protected void onPause() { game.onPause(); super.onPause(); }
