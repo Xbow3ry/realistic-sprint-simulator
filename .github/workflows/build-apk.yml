@@ -1,4 +1,4 @@
-name: Build APK
+name: Deploy site and build legacy APK
 
 on:
   push:
@@ -6,12 +6,13 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
 
 jobs:
   apk:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -91,36 +92,24 @@ jobs:
           name: sprint-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Релиз с APK
-        if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk RealisticSprintSimulator.apk
-          gh release delete latest --cleanup-tag --yes || true
-          gh release create latest RealisticSprintSimulator.apk --title "Realistic Sprint Simulator" --notes "Свежая сборка из ветки main." --latest
-
   site:
-    needs: apk
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    continue-on-error: true
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/download-artifact@v4
-        with:
-          name: sprint-apk
-          path: apk-in
-
       - name: Сборка сайта
         run: |
           mkdir -p _site/apk
           cp -r index.html site docs _site/
-          cp apk-in/app-debug.apk _site/apk/RealisticSprintSimulator.apk
+          base=https://github.com/Xbow3ry/realistic-sprint-simulator/releases/download/android-preview
+          curl --fail --silent --show-error --location --retry 3 "$base/update.json" -o /tmp/sprint-update.json
+          curl --fail --silent --show-error --location --retry 3 "$base/RealisticSprintSimulator-Preview.apk" -o _site/apk/RealisticSprintSimulator.apk
+          jq -er '.sha256 | select(test("^[0-9a-fA-F]{64}$"))' /tmp/sprint-update.json > /tmp/sprint-sha
+          printf '%s  %s\n' "$(cat /tmp/sprint-sha)" '_site/apk/RealisticSprintSimulator.apk' | sha256sum -c -
           touch _site/.nojekyll
 
       - uses: actions/upload-pages-artifact@v3
