@@ -3,29 +3,48 @@ const SprintClub = (() => {
   const rewards = [0,2,2,2,2,3,3,3,3,4,6];
   const perks = ['Клуб спринтеров','Стартовые колодки','Призрак рекорда','Фотофиниш','Вечерняя сессия','Тренер по темпу','Финишная дуэль','Своя трибуна','Тренировка с чемпионом','Золотая дорожка'];
   const goods = [
-    ['Форма','Бордовая',2,'#a83553',{power:1}],
-    ['Форма','Мятная',2,'#6be3bd',{endur:1}],
-    ['Форма','Графитовая',2,'#586679',{speed:1}],
-    ['Шиповки','Янтарные',3,'#ffac38',{power:2}],
-    ['Шиповки','Кобальтовые',3,'#486ee6',{speed:2}],
-    ['Жест','Руки вверх',4,null,{coins:3}],
-    ['Жест','Поклон трибуне',4,null,{coins:3}],
-    ['Дорожка','Терракота',5,'#ffa07c',{coins:5}],
-    ['Дорожка','Синий лёд',5,'#81c7ff',{coins:5}]
+    ['Форма','Бордовая сетчатая',2,'#a83553',{reserve:15}],
+    ['Форма','Мятная быстросохнущая',2,'#6be3bd',{recovery:20}],
+    ['Форма','Графитовая компрессионная',2,'#586679',{fade:18}],
+    ['Шиповки','Янтарные стартовые',3,'#ffac38',{launch:18}],
+    ['Шиповки','Кобальтовые спринтерские',3,'#486ee6',{speed:6}],
+    ['Жест','Руки вверх',4,null,{winner:20}],
+    ['Жест','Поклон трибуне',4,null,{personalBest:25}],
+    ['Дорожка','Терракотовый упругий тартан',5,'#ffa07c',{launch:8,speed:3}],
+    ['Дорожка','Синий амортизирующий тартан',5,'#81c7ff',{reserve:10,fade:12}]
   ];
-  const buffNames = {power:'к силе',speed:'к скорости',endur:'к выносливости',coins:'к монетам за финиш'};
+  const buffNames = {
+    reserve:value => '−' + value + '% расхода сил в забеге',
+    recovery:value => '−' + value + '% времени восстановления',
+    fade:value => '−' + value + '% потери скорости от усталости',
+    launch:value => '−' + value + '% времени разгона',
+    speed:value => '+' + value + '% максимальной скорости',
+    winner:value => '+' + value + '% монет от спонсора за победу',
+    personalBest:value => '+' + value + '% монет от спонсора за личный рекорд ступени'
+  };
   function buffText(item) {
-    const [[stat, value]] = Object.entries(item[4]);
-    return '+' + value + (stat === 'coins' ? '% ' : ' ур. ') + buffNames[stat];
+    return Object.entries(item[4]).map(([stat, value]) => buffNames[stat](value)).join(' · ');
   }
   function equippedBuffs(c) {
-    const total = {power:0,speed:0,endur:0,coins:0};
+    const total = {reserve:0,recovery:0,fade:0,launch:0,speed:0,winner:0,personalBest:0};
     for (const [slot, id] of Object.entries(c.wear)) {
       const item = goods[id];
       if (item?.[0] !== slot || !c.owned.includes(id)) continue;
       for (const [stat, value] of Object.entries(item[4])) total[stat] += value;
     }
     return total;
+  }
+  function raceStats(base, buffs) {
+    return Object.assign({}, base, {
+      tau:base.tau * (1 - buffs.launch / 100),
+      vmax:base.vmax * (1 + buffs.speed / 100),
+      fade:base.fade * (1 - buffs.fade / 100),
+      cap:base.cap * (1 - buffs.fade / 100)
+    });
+  }
+  function sponsorBonus(pay, place, personalBest, buffs) {
+    const rate = (place === 1 ? buffs.winner : 0) + (personalBest ? buffs.personalBest : 0);
+    return rate ? Math.max(1, Math.round(pay * rate / 100)) : 0;
   }
   const goals = [2,3,10];
   const jobGoals=[2,3,12];
@@ -75,5 +94,5 @@ const SprintClub = (() => {
     if(c.wear[item[0]]===id)delete c.wear[item[0]];
     else c.wear[item[0]]=id;
   }
-  return {rewards,perks,goods,buffText,equippedBuffs,goals,tasks,jobs,jobGoals,sync,dateKey,daily,settle,equip};
+  return {rewards,perks,goods,buffText,equippedBuffs,raceStats,sponsorBonus,goals,tasks,jobs,jobGoals,sync,dateKey,daily,settle,equip};
 })();
