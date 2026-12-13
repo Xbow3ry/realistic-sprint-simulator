@@ -250,7 +250,7 @@ const NEED = { 60: 0.2, 100: 0.35, 150: 0.55, 200: 0.75, 300: 0.88, 400: 0.97 };
 const JUMP_COST = 0.08;
 const ROPE_COST = 0.011;
 const erNow = () => clamp(effNow().endur / MAXL, 0, 1);
-const recSec = () => (75 - 25 * erNow()) * (1 - SprintClub.equippedBuffs(club()).recovery / 100);
+const recSec = () => 75 - 25 * erNow();
 const raceEnergy = (dist, gear) => NEED[dist] * (1 - 0.45 * erNow()) * (1 - gear.reserve / 100);
 function stamNow() {
   const s = typeof save.stam === 'number' ? save.stam : 1;
@@ -2082,7 +2082,7 @@ $('toRope').addEventListener('click', () => {
   enterRope();
 });
 
-const clubUI=createClubUI({save:()=>save,dist:()=>selDist,base:d=>BASE_PAY[d],persist,signal:gunshot,practice:type=>startRace(selDist,type),beforeEquip:()=>stamSet(stamNow())});
+const clubUI=createClubUI({save:()=>save,dist:()=>selDist,base:d=>BASE_PAY[d],persist,signal:gunshot,practice:type=>startRace(selDist,type)});
 if(window.SprintUpdates){
   $('updateBtn').hidden=false;
   $('updateBtn').onclick=()=>window.SprintUpdates.manualCheck();
