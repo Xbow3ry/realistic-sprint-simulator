@@ -900,8 +900,12 @@ function show(n) {
 }
 
 const capNow = () => CAPS[save.life];
-const effNow = () => effLv(save.lv, save.legs);
-const effOf = lv => effLv(lv, save.legs);
+function effOf(lv) {
+  const base = effLv(lv, save.legs);
+  const {power, speed, endur} = SprintClub.equippedBuffs(club());
+  return {power:base.power + power,speed:base.speed + speed,endur:base.endur + endur};
+}
+const effNow = () => effOf(save.lv);
 const allMaxed = () => save.lv.power >= capNow() && save.lv.speed >= capNow() && save.lv.endur >= capNow();
 function canBuyAny() {
   return ['power', 'speed', 'endur'].some(k => save.lv[k] < capNow() && save.coins >= upgradeCost(save.lv[k]));
@@ -1417,6 +1421,9 @@ function settle() {
   race.extra=SprintClub.settle(save,race.attempt,true,BASE_PAY[d]);
   const clean = race.cleanT / Math.max(0.1, race.totT);
   const pay = racePay(d, place, pb, clean, save.life);
+  const rate = SprintClub.equippedBuffs(club()).coins;
+  pay.gearBonus = rate ? Math.max(1, Math.round(pay.total * rate / 100)) : 0;
+  pay.total += pay.gearBonus;
   save.coins += pay.total;
   save.runs++;
   const unlocked = [];
@@ -1471,6 +1478,7 @@ function showResult(res) {
     rows.push([Math.min((i+1)*50,d)+' м',segment.toFixed(2)+' с'+(delta===null?'':' ('+(delta>0?'+':'')+delta.toFixed(2)+')')]);
   });
   if (p.pbB) rows.push(['Личный рекорд', '+' + p.pbB.toFixed(0)]);
+  if (p.gearBonus) rows.push(['Экипировка', '+' + p.gearBonus + ' М']);
   if (p.cleanB) rows.push(['Чистый темп 70%+', '+' + p.cleanB.toFixed(0)]);
   rows.push(['Силы перед реваншем', recoveryText()]);
   rows.push(['Бонус жизни', '×' + p.k]);
