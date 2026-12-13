@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 <uses-permission android:name="android.permission.INTERNET"/>
 <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
-<application android:theme="@android:style/Theme.Material.NoActionBar" android:label="Спринт · Альфа" android:icon="@mipmap/ic_launcher" android:enableOnBackInvokedCallback="true">
+<application android:theme="@android:style/Theme.Material.NoActionBar" android:label="Realistic Sprint Simulator новый апдейт" android:icon="@mipmap/ic_launcher" android:enableOnBackInvokedCallback="true">
 <receiver android:name=".UpdateStatus" android:exported="false"/>
 <activity android:name=".Sprint" android:exported="true" android:screenOrientation="portrait"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
 </application></manifest>
