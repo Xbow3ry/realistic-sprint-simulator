@@ -62,7 +62,7 @@ function createClubUI(api) {
     cancelDrill();
     if(['missions','perks','shop'].includes(a))tab=a;
     else if(a.startsWith('buy'))preview=Number(a.slice(3));
-    else if(a==='confirm' && preview!==null){api.beforeEquip();C.equip(c,preview);preview=null;}
+    else if(a==='confirm' && preview!==null){C.equip(c,preview);preview=null;}
     else if(a.startsWith('job')&&!c.contract)c.contract={type:Number(a.slice(3)),dist:api.dist(),count:0};
     else if(a==='bib')c.bib=Math.max(1,Math.min(99,Math.round(Number(document.getElementById('clubBib').value)||1)));
     else if(a==='night')c.night=!c.night;

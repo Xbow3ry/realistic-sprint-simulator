@@ -4,7 +4,7 @@ const SprintClub = (() => {
   const perks = ['Клуб спринтеров','Стартовые колодки','Призрак рекорда','Фотофиниш','Вечерняя сессия','Тренер по темпу','Финишная дуэль','Своя трибуна','Тренировка с чемпионом','Золотая дорожка'];
   const goods = [
     ['Форма','Бордовая сетчатая',2,'#a83553',{reserve:15}],
-    ['Форма','Мятная быстросохнущая',2,'#6be3bd',{recovery:20}],
+    ['Форма','Мятная спринтерская майка',2,'#6be3bd',{speed:4}],
     ['Форма','Графитовая компрессионная',2,'#586679',{fade:18}],
     ['Шиповки','Янтарные стартовые',3,'#ffac38',{launch:18}],
     ['Шиповки','Кобальтовые спринтерские',3,'#486ee6',{speed:6}],
@@ -15,7 +15,6 @@ const SprintClub = (() => {
   ];
   const buffNames = {
     reserve:value => '−' + value + '% расхода сил в забеге',
-    recovery:value => '−' + value + '% времени восстановления',
     fade:value => '−' + value + '% потери скорости от усталости',
     launch:value => '−' + value + '% времени разгона',
     speed:value => '+' + value + '% максимальной скорости',
@@ -26,7 +25,7 @@ const SprintClub = (() => {
     return Object.entries(item[4]).map(([stat, value]) => buffNames[stat](value)).join(' · ');
   }
   function equippedBuffs(c) {
-    const total = {reserve:0,recovery:0,fade:0,launch:0,speed:0,winner:0,personalBest:0};
+    const total = {reserve:0,fade:0,launch:0,speed:0,winner:0,personalBest:0};
     for (const [slot, id] of Object.entries(c.wear)) {
       const item = goods[id];
       if (item?.[0] !== slot || !c.owned.includes(id)) continue;
