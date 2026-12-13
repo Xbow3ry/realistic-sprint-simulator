@@ -10,10 +10,12 @@ import java.io.*;
 import java.net.URL;
 import java.security.MessageDigest;
 import java.util.Arrays;
+import android.util.Log;
 import org.json.JSONObject;
 
 final class Updates {
     private static final String ROOT = "https://github.com/Xbow3ry/realistic-sprint-simulator/releases/download/android-preview/";
+    private static final String APK = "RealisticSprintSimulator-Preview.apk";
     private final Activity activity;
     private volatile boolean busy;
 
@@ -68,26 +70,40 @@ final class Updates {
         message("Скачиваю обновление");
         new Thread(() -> {
             File file = new File(activity.getCacheDir(), "next.apk");
+            String stage = "Не удалось скачать APK";
             try {
                 MessageDigest digest = MessageDigest.getInstance("SHA-256");
-                try (InputStream input = open("RealisticSprintSimulator-Preview.apk");
+                try (InputStream input = open(APK + "?version=" + version + "&sha=" + hash);
                      java.security.DigestOutputStream output = new java.security.DigestOutputStream(new FileOutputStream(file), digest)) {
                     copy(input, output, 100000000);
                 }
+                stage = "Контрольная сумма APK не совпала. Проверь обновление ещё раз.";
                 StringBuilder actual = new StringBuilder();
                 for (byte value : digest.digest()) actual.append(String.format(java.util.Locale.ROOT, "%02x", value & 255));
                 if (!hash.equalsIgnoreCase(actual.toString())) throw new IOException("Checksum");
+                stage = "APK не подходит для установленной версии игры";
                 PackageManager pm = activity.getPackageManager();
-                PackageInfo next = pm.getPackageArchiveInfo(file.getPath(), PackageManager.GET_SIGNATURES);
-                PackageInfo current = pm.getPackageInfo(activity.getPackageName(), PackageManager.GET_SIGNATURES);
+                int flags = Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+                PackageInfo next = pm.getPackageArchiveInfo(file.getPath(), flags);
+                PackageInfo current = pm.getPackageInfo(activity.getPackageName(), flags);
+                Signature[] installedSigners = signers(current);
                 if (next == null || !current.packageName.equals(next.packageName) || next.versionCode != version
-                    || version <= installedVersion() || current.signatures == null || !Arrays.equals(current.signatures, next.signatures))
+                    || version <= installedVersion() || installedSigners == null || !Arrays.equals(installedSigners, signers(next)))
                     throw new IOException("APK identity");
+                stage = "Android не смог открыть установщик обновления";
                 install(pm.getPackageInstaller(), file);
             } catch (Exception failure) {
-                message("Обновление не установлено. Можно повторить загрузку.");
+                Log.w("SprintUpdates", stage, failure);
+                message(stage);
             } finally { file.delete(); busy = false; }
         }, "sprint-update-download").start();
+    }
+
+    private static Signature[] signers(PackageInfo info) {
+        if (Build.VERSION.SDK_INT >= 28) {
+            return info.signingInfo == null ? null : info.signingInfo.getApkContentsSigners();
+        }
+        return info.signatures;
     }
 
     private void install(PackageInstaller installer, File file) throws Exception {
