@@ -3,6 +3,7 @@ package com.maks3592.sprint;
 import android.app.*;
 import android.content.*;
 import android.content.pm.*;
+import android.net.ConnectivityManager;
 import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
@@ -28,7 +29,6 @@ final class Updates {
     private final LinearLayout gate;
     private final TextView statusText;
     private final Button action;
-    private final Button github;
     private boolean loaded;
     private volatile boolean busy;
 
@@ -49,23 +49,13 @@ final class Updates {
         action = new Button(activity);
         action.setAllCaps(false);
         gate.addView(action);
-        github = new Button(activity);
-        github.setAllCaps(false);
-        github.setText("Открыть GitHub");
-        github.setOnClickListener(view -> {
-            Intent page = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
-                "https://github.com/Xbow3ry/realistic-sprint-simulator/releases/latest"));
-            try { activity.startActivity(page); }
-            catch (ActivityNotFoundException error) { message("Браузер недоступен"); }
-        });
-        gate.addView(github);
         viewport.addView(gate, new FrameLayout.LayoutParams(-1, -1));
         game.setVisibility(View.GONE);
     }
 
     boolean isBlocked() { return gate.getVisibility() == View.VISIBLE; }
 
-    private void showGate(String text, String label, Runnable handler, boolean showGithub) {
+    private void showGate(String text, String label, Runnable handler) {
         if (activity.isFinishing() || activity.isDestroyed()) return;
         if (!isBlocked() && loaded) game.onPause();
         game.setVisibility(View.GONE);
@@ -73,7 +63,6 @@ final class Updates {
         action.setVisibility(handler == null ? View.GONE : View.VISIBLE);
         action.setText(label);
         action.setOnClickListener(handler == null ? null : view -> handler.run());
-        github.setVisibility(showGithub ? View.VISIBLE : View.GONE);
         gate.setVisibility(View.VISIBLE);
     }
 
@@ -90,15 +79,32 @@ final class Updates {
 
     private void requireUpdate(int version, String name, String hash) {
         showGate("Доступно обязательное обновление\nВерсия " + name,
-            "Скачать и установить", () -> download(version, hash), true);
+            "Скачать и установить", () -> download(version, hash));
+    }
+
+    private SharedPreferences updateState() {
+        return activity.getSharedPreferences("app_updates", Context.MODE_PRIVATE);
+    }
+
+    private boolean hasKnownUpdate() {
+        try {
+            return updateState().getInt("required_version", 0) > installedVersion();
+        } catch (PackageManager.NameNotFoundException error) {
+            return false;
+        }
     }
 
     @JavascriptInterface public void manualCheck() { activity.runOnUiThread(() -> check(true)); }
 
     void check(boolean manual) {
         if (busy) return;
+        ConnectivityManager network = activity.getSystemService(ConnectivityManager.class);
+        if (network != null && network.getActiveNetwork() == null) {
+            handleCheckFailure(manual);
+            return;
+        }
         busy = true;
-        if (isBlocked()) showGate("Проверяю обновления…", "", null, false);
+        if (isBlocked()) showGate("Проверяю обновления…", "", null);
         new Thread(() -> {
             try (InputStream input = open("update.json?t=" + System.currentTimeMillis())) {
                 ByteArrayOutputStream data = new ByteArrayOutputStream();
@@ -109,6 +115,7 @@ final class Updates {
                     throw new IOException("Update metadata");
                 }
                 if (version <= installedVersion()) {
+                    if (hasKnownUpdate()) throw new IOException("Outdated update metadata");
                     activity.runOnUiThread(() -> {
                         if (isBlocked()) openGame();
                         else if (manual) message("Установлена актуальная версия");
@@ -117,16 +124,26 @@ final class Updates {
                 }
                 String hash = release.getString("sha256");
                 if (!hash.matches("[a-fA-F0-9]{64}")) throw new IOException("Checksum");
+                SharedPreferences state = updateState();
+                int knownVersion = state.getInt("required_version", 0);
+                if (version < knownVersion) throw new IOException("Outdated update metadata");
+                if (version > knownVersion) state.edit().putInt("required_version", version).commit();
                 String name = release.optString("versionName", String.valueOf(version));
                 activity.runOnUiThread(() -> requireUpdate(version, name, hash));
             } catch (Exception failure) {
-                activity.runOnUiThread(() -> {
-                    if (isBlocked()) showGate("Не удалось проверить обновление. Для запуска нужен интернет.",
-                        "Повторить проверку", () -> check(false), true);
-                    else if (manual) message("Не удалось проверить обновление");
-                });
+                activity.runOnUiThread(() -> handleCheckFailure(manual));
             } finally { busy = false; }
         }, "sprint-update-check").start();
+    }
+
+    private void handleCheckFailure(boolean manual) {
+        if (hasKnownUpdate()) {
+            showGate("Доступно обязательное обновление. Подключись к интернету.",
+                "Повторить проверку", () -> check(false));
+        } else {
+            if (isBlocked()) openGame();
+            if (manual) message("Не удалось проверить обновление");
+        }
     }
 
     private long installedVersion() throws PackageManager.NameNotFoundException {
@@ -144,7 +161,7 @@ final class Updates {
             return;
         }
         busy = true;
-        showGate("Скачиваю обновление…", "", null, false);
+        showGate("Скачиваю обновление…", "", null);
         new Thread(() -> {
             File file = new File(activity.getCacheDir(), "next.apk");
             String stage = "Не удалось скачать APK";
@@ -170,11 +187,11 @@ final class Updates {
                 stage = "Android не смог открыть установщик обновления";
                 install(pm.getPackageInstaller(), file);
                 activity.runOnUiThread(() -> showGate("Подтверди установку в Android.",
-                    "Повторить проверку", () -> check(false), true));
+                    "Повторить проверку", () -> check(false)));
             } catch (Exception failure) {
                 Log.w("SprintUpdates", stage, failure);
                 String error = stage;
-                activity.runOnUiThread(() -> showGate(error, "Повторить проверку", () -> check(false), true));
+                activity.runOnUiThread(() -> showGate(error, "Повторить проверку", () -> check(false)));
             } finally { file.delete(); busy = false; }
         }, "sprint-update-download").start();
     }
