@@ -1,25 +1,29 @@
 (function () {
 'use strict';
-const MAXL = 20;
+const MAXL = 34;
 const WR = {
   60: { t: 6.34, who: 'Кристиан Коулман, 2018' },
   100: { t: 9.58, who: 'Усейн Болт, 2009' },
   150: { t: 14.35, who: 'Усейн Болт, 2009' },
-  200: { t: 19.19, who: 'Усейн Болт, 2009' }
+  200: { t: 19.19, who: 'Усейн Болт, 2009' },
+  300: { t: 30.69, who: 'Летсиле Тебого, 2024' },
+  400: { t: 43.03, who: 'Уэйд ван Никерк, 2016' }
 };
 const WR_JUMP = { d: 3.71, who: 'Арне Тервааг, 1968' };
+const MIN_REACTION = 0.11;
+const RECORD_REBIRTH = 10;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const curve = (n, p) => 1 - Math.pow(1 - clamp(n, 0, 1), p);
 
 function statsFor(lv) {
-  const np = lv.power / MAXL, ns = lv.speed / MAXL, ne = lv.endur / MAXL;
+  const np = lv.power / 20, ns = lv.speed / 20, ne = lv.endur / 20;
   return {
     tau: 2.4 - 1.2 * curve(np, 1.4),
-    vmax: 6.0 + 6.5 * curve(ns, 1.4),
+    vmax: 6.0 + 6.5 * curve(ns, 1.4) + Math.max(0, lv.speed - 20) * 0.12,
     tF: 3.4 + 2.1 * ne,
     fade: 0.0215 - 0.0025 * ne,
     cap: 0.42 - 0.07 * ne,
-    jump: 1.38 + 2.42 * curve(np, 1.3)
+    jump: 1.38 + 2.42 * curve(np, 1.3) + Math.max(0, lv.power - 20) * 0.015
   };
 }
 
@@ -78,8 +82,34 @@ function ghostSim(dist) {
   return sim;
 }
 
-function idealTime(lv, dist) {
-  return simulate(statsFor(lv), dist, 0.2, 1).time;
+function limitTopSpeed(stats, dist, reaction, efficiency, target) {
+  if (simulate(stats, dist, reaction, efficiency).time >= target) return stats;
+  let low = 0;
+  let high = stats.vmax;
+  for (let i = 0; i < 16; i++) {
+    stats.vmax = (low + high) / 2;
+    if (simulate(stats, dist, reaction, efficiency).time >= target) low = stats.vmax;
+    else high = stats.vmax;
+  }
+  stats.vmax = low;
+  return stats;
+}
+
+function competitiveStats(lv, dist, gear, life) {
+  const stats = SprintClub.raceStats(statsFor(lv), gear);
+  if (life >= RECORD_REBIRTH) return stats;
+  const target = WR[dist].t * (1 + (RECORD_REBIRTH - life) * 0.012) + 0.06;
+  return limitTopSpeed(stats, dist, MIN_REACTION, 1, target);
+}
+
+function rivalSim(levels, dist, reaction, efficiency) {
+  const target = WR[dist].t * 1.01 + reaction - MIN_REACTION;
+  const stats = limitTopSpeed(statsFor(levels), dist, reaction, efficiency, target);
+  return simulate(stats, dist, reaction, efficiency);
+}
+
+function idealTime(lv, dist, gear, life) {
+  return simulate(competitiveStats(lv, dist, gear, life), dist, 0.2, 1).time;
 }
 
 class Sprinter {
@@ -165,13 +195,13 @@ function placeFor(sprintTime, rivalTimes) {
   return place;
 }
 
-const CAPS = [8, 12, 16, 20];
-const START = [0, 4, 6, 8];
-const LIFE_MULT = [1, 1.4, 1.9, 2.5];
-const RANKS = ['Новичок', 'Любитель', 'Перворазрядник', 'Мастер спорта'];
-const BASE_PAY = { 60: 10, 100: 16, 150: 24, 200: 32 };
+const CAPS = [8, 12, 16, 20, 22, 24, 26, 28, 30, 32, 34];
+const START = [0, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22];
+const LIFE_MULT = [1, 1.4, 1.9, 2.5, 3, 3.6, 4.2, 4.9, 5.6, 6.4, 7.2];
+const RANKS = ['Новичок', 'Любитель', 'Перворазрядник', 'Мастер спорта', 'Финалист', 'Призёр', 'Чемпион', 'Капитан', 'Рекордсмен клуба', 'Сборная', 'Элита'];
+const BASE_PAY = { 60: 10, 100: 16, 150: 24, 200: 32, 300: 48, 400: 64 };
 const PLACE_MULT = [1, 0.75, 0.55, 0.4];
-const QUAL = { 100: { d: 60, t: 12.5 }, 150: { d: 100, t: 20.5 }, 200: { d: 150, t: 30 } };
+const QUAL = { 100: { d: 60, t: 12.5 }, 150: { d: 100, t: 20.5 }, 200: { d: 150, t: 30 }, 300: { d: 200, t: 39 }, 400: { d: 300, t: 56 } };
 const LEG_BONUS = 1.2;
 
 function upgradeCost(l) {
@@ -214,8 +244,8 @@ const $ = id => document.getElementById(id);
 const LANES = 6, LANE_W = 1.22, TRACK_W = LANES * LANE_W;
 const laneX = i => (i - (LANES - 1) / 2) * LANE_W;
 const P_LANE = 3, G_LANE = 2, R_LANES = [0, 1, 4];
-const DISTS = [60, 100, 150, 200];
-const WHO_SHORT = { 60: 'Коулман', 100: 'Болт', 150: 'Болт', 200: 'Болт' };
+const DISTS = [60, 100, 150, 200, 300, 400];
+const WHO_SHORT = { 60: 'Коулман', 100: 'Болт', 150: 'Болт', 200: 'Болт', 300: 'Тебого', 400: 'ван Никерк' };
 const STEP = 1 / 120;
 const RUN_OFFSET = 0.45;
 const FONT_D = '"Exo 2", "Arial Narrow", Impact, sans-serif';
@@ -238,14 +268,18 @@ function loadSave() {
   return defaults();
 }
 let save = loadSave();
+const club = () => SprintClub.sync(save);
+club();
+persist();
 function persist() {
   try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {}
 }
-const NEED = { 60: 0.2, 100: 0.35, 150: 0.55, 200: 0.75 };
+const NEED = { 60: 0.2, 100: 0.35, 150: 0.55, 200: 0.75, 300: 0.88, 400: 0.97 };
 const JUMP_COST = 0.08;
 const ROPE_COST = 0.011;
 const erNow = () => clamp(effNow().endur / MAXL, 0, 1);
 const recSec = () => 75 - 25 * erNow();
+const raceEnergy = (dist, gear) => NEED[dist] * (1 - 0.45 * erNow()) * (1 - gear.reserve / 100);
 function stamNow() {
   const s = typeof save.stam === 'number' ? save.stam : 1;
   const t0 = save.stamT || Date.now();
@@ -541,7 +575,7 @@ function init3d() {
   resize();
 }
 function resize() {
-  if (!renderer) return;
+  if (!renderer || !camera) return;
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(w, h, false);
@@ -599,7 +633,7 @@ function clearGroup(g) {
 }
 function tartanTexture(lines, repY, h) {
   const t = canvasTex(512, 512, (c, w, hh) => {
-    c.fillStyle = '#c24a30';
+    c.fillStyle = SprintClub.goods[club().wear['Дорожка']]?.[3] || '#c24a30';
     c.fillRect(0, 0, w, hh);
     for (let i = 0; i < 5200; i++) {
       c.fillStyle = Math.random() < 0.5 ? 'rgba(255,190,150,0.10)' : 'rgba(70,10,0,0.12)';
@@ -637,6 +671,19 @@ function buildTrack(dist) {
   [-1, 1].forEach(s => g.add(flat(2.2, len, apronMat, s * (TRACK_W / 2 + 1.1), 0.001, cz)));
   g.add(flat(220, len + 80, new THREE.MeshBasicMaterial({ color: 0x14281f }), 0, -0.03, cz));
   const white = new THREE.MeshBasicMaterial({ color: 0xf4f1ea });
+  const evening=save.life>=5 && club().night;
+  scene.background.setHex(evening?0x040718:0x0a1020);scene.fog.color.copy(scene.background);
+  if(evening){
+    for(let z=0;z>=-dist;z-=50){
+      for(const side of [-1,1]){
+        const pole=new THREE.Mesh(new THREE.CylinderGeometry(.08,.12,8,6),apronMat);
+        pole.position.set(side*9,4,z);g.add(pole);
+        const lamp=new THREE.Mesh(new THREE.BoxGeometry(2.8,.5,.35),new THREE.MeshBasicMaterial({color:0xfff2c4}));
+        lamp.position.set(side*9,8,z);g.add(lamp);
+      }
+    }
+    const light=new THREE.DirectionalLight(0xc7dbff,.8);light.position.set(7,12,0);g.add(light);
+  }
   g.add(flat(TRACK_W, 0.1, white, 0, 0.012, 0));
   const check = canvasTex(256, 32, (c, w, h) => {
     for (let r = 0; r < 2; r++) for (let i = 0; i < 16; i++) {
@@ -670,7 +717,7 @@ function buildTrack(dist) {
   const crowd = canvasTex(256, 256, (c, w, h) => {
     c.fillStyle = '#10182b';
     c.fillRect(0, 0, w, h);
-    const cols = ['#c0553f', '#d9b25a', '#4f8cff', '#8fd0b0', '#d8dce6', '#9a7bd6', '#5b6785'];
+    const cols = save.life>=8 && club().fanA ? [club().fanA,club().fanB] : ['#c0553f', '#d9b25a', '#4f8cff', '#8fd0b0', '#d8dce6', '#9a7bd6', '#5b6785'];
     for (let i = 0; i < 520; i++) {
       c.fillStyle = cols[(Math.random() * cols.length) | 0];
       c.beginPath();
@@ -712,7 +759,7 @@ function buildTrack(dist) {
       c.font = '700 74px ' + FONT_D;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText('ФИНИШ', w / 2, h / 2 + 3);
+      c.fillText((save.life>=8 && club().banner)||'ФИНИШ', w / 2, h / 2 + 3,w-16);
     })
   });
   const side = new THREE.MeshBasicMaterial({ color: 0x10141f });
@@ -740,13 +787,25 @@ function makeRunner(o) {
     skinM = new THREE.MeshLambertMaterial({ color: o.skin || 0xe0ac84 });
     shirtM = new THREE.MeshLambertMaterial({ color: o.shirt });
     shortsM = new THREE.MeshLambertMaterial({ color: 0x151b2c });
-    shoeM = new THREE.MeshLambertMaterial({ color: 0xf2f2f2 });
+    shoeM = new THREE.MeshLambertMaterial({ color: (o.player && SprintClub.goods[club().wear['Шиповки']]?.[3]) || 0xf2f2f2 });
   }
   const torso = new THREE.Group();
   torso.position.set(0, 0.9, 0);
   body.add(torso);
   torso.add(part(shirtM, 0.46, 0.62, 0.26, 0, 0.33, 0));
   torso.add(part(skinM, 0.13, 0.13, 0.13, 0, 0.82, 0, SPH));
+  if(o.player && save.life>=1){
+    const number=labelMat(String(club().bib),128,96,save.life>=10?'#ffdb61':'#ffffff',{w:5,c:'#202638'},'bold 76px sans-serif');
+    const plate=new THREE.Mesh(new THREE.PlaneGeometry(.32,.23),number);plate.position.set(0,.36,.135);torso.add(plate);
+  }
+  if(o.build){
+    const {height,width,hair,style}=o.build;
+    root.scale.set(width,height,width);
+    torso.add(part(skinM,.21,.26,.22,0,.82,0,SPH));
+    const hairMat=new THREE.MeshLambertMaterial({color:hair});
+    torso.add(part(hairMat,.22,style===0?.055:.13,.22,0,.93,0,style===1?SPH:BOX));
+    if(style===2)torso.add(part(hairMat,.12,.2,.15,0,.84,.14,SPH));
+  }
   const armL = new THREE.Group(), armR = new THREE.Group();
   armL.position.set(-0.3, 0.56, 0);
   armR.position.set(0.3, 0.56, 0);
@@ -839,7 +898,7 @@ function enterHome() {
   worldTrack.visible = true;
   worldJump.visible = false;
   buildTrack(selDist);
-  hero = makeRunner({ shirt: 0xe2553a, skin: SKINS[0] });
+  hero = makeRunner({ player:true, shirt: SprintClub.goods[club().wear['Форма']]?.[3] || 0xe2553a, skin: SKINS[0] });
   hero.root.position.set(laneX(P_LANE), 0, RUN_OFFSET);
   poseRunner(hero, 0, 0, 'crouch');
   setActors([hero]);
@@ -853,14 +912,25 @@ function homeCamTarget() {
   cam.dTgt.set(x - 0.1, -0.2, -0.3);
 }
 
-const screens = ['home', 'train', 'race', 'result', 'jump', 'help', 'rope'];
+const screens = ['home', 'train', 'race', 'result', 'jump', 'help', 'rope', 'club'];
+let activeScreen = 'home';
+let exitTimer = 0;
+
+function cancelExit() {
+  clearTimeout(exitTimer);
+  exitTimer = 0;
+  $('exitToast').hidden = true;
+}
+
 function show(n) {
+  cancelExit();
+  activeScreen = n;
   screens.forEach(s => { $('s-' + s).hidden = (s !== n); });
 }
 
 const capNow = () => CAPS[save.life];
-const effNow = () => effLv(save.lv, save.legs);
 const effOf = lv => effLv(lv, save.legs);
+const effNow = () => effOf(save.lv);
 const allMaxed = () => save.lv.power >= capNow() && save.lv.speed >= capNow() && save.lv.endur >= capNow();
 function canBuyAny() {
   return ['power', 'speed', 'endur'].some(k => save.lv[k] < capNow() && save.coins >= upgradeCost(save.lv[k]));
@@ -895,7 +965,7 @@ function renderHome() {
   $('distHint').textContent = save.runs === 0 ? 'Начни с 60 м. Быстрые забеги открывают новые дистанции.' : (nextLocked ? qualHint(nextLocked) : '');
   $('goDist').textContent = selDist + ' м';
   renderStam();
-  $('lifeTxt').textContent = (save.legend ? 'Легенда спринта' : RANKS[save.life]) + ' · жизнь ' + (save.life + 1) + ' из 4';
+  $('lifeTxt').textContent = (save.legend ? 'Легенда спринта' : RANKS[save.life]) + ' · жизнь ' + (save.life + 1) + ' из 11';
   $('coinTxt').textContent = save.coins + ' М';
   $('xpBadge').textContent = canBuyAny() ? 'можно улучшить' : save.coins + ' М';
   $('jumpBadge').textContent = save.jumpBest ? 'рекорд ' + save.jumpBest.toFixed(2) + ' м' : 'качает ноги';
@@ -927,17 +997,18 @@ function renderTrain() {
   $('trXp').textContent = save.coins;
   const cap = capNow();
   let h = '';
+  const gear = SprintClub.equippedBuffs(club());
   if (reborn) {
-    h += '<div class="banner gold">Новая жизнь. Потолок прокачки вырос до ' + cap + ', монет идёт ×' + LIFE_MULT[save.life] + '.</div>';
+    h += '<div class="banner gold">Открыто: ' + SprintClub.perks[save.life-1] + ' · +' + SprintClub.rewards[save.life] + ' РП. Потолок прокачки вырос до ' + cap + ', монет идёт ×' + LIFE_MULT[save.life] + '.</div>';
   }
-  h += '<div class="tcard life"><header><h3>' + (save.legend ? 'Легенда спринта' : RANKS[save.life]) + '</h3><span class="lv">жизнь ' + (save.life + 1) + ' из 4</span></header><div class="tnote">Потолок прокачки сейчас: ур. ' + cap + (save.life < 3 ? ', после перерождения ' + CAPS[save.life + 1] + '.' : '. Это максимум.') + ' Монет за забег ×' + LIFE_MULT[save.life] + '.</div></div>';
+  h += '<div class="tcard life"><header><h3>' + (save.legend ? 'Легенда спринта' : RANKS[save.life]) + '</h3><span class="lv">жизнь ' + (save.life + 1) + ' из 11</span></header><div class="tnote">Потолок прокачки сейчас: ур. ' + cap + (save.life < 10 ? ', после перерождения ' + CAPS[save.life + 1] + '.' : '. Это максимум.') + ' Монет за забег ×' + LIFE_MULT[save.life] + '.</div></div>';
   TRAIN_DEFS.forEach(def => {
     const lvl = save.lv[def.key];
     const max = lvl >= cap;
-    const now = statsFor(effNow());
+    const now = SprintClub.raceStats(statsFor(effNow()), gear);
     const nextLv = Object.assign({}, save.lv);
     nextLv[def.key] = Math.min(MAXL, lvl + 1);
-    const nxt = statsFor(effOf(nextLv));
+    const nxt = SprintClub.raceStats(statsFor(effOf(nextLv)), gear);
     const a = def.lines(now), b = def.lines(nxt);
     let segs = '';
     for (let i = 0; i < cap; i++) segs += '<i class="' + (i < lvl ? 'on' : '') + '"></i>';
@@ -956,20 +1027,20 @@ function renderTrain() {
   let lg = '';
   for (let i = 0; i < 10; i++) lg += '<i class="' + (i < Math.floor(save.legs * 10 + 0.001) ? 'on' : '') + '"></i>';
   h += '<div class="tcard"><header><h3>Форма ног</h3><span class="lv">' + Math.round(save.legs * 100) + ' %</span></header><div class="legbar">' + lg + '</div><div class="tnote">Прыжок с места и скакалка подтягивают ноги: сейчас +' + (save.legs * LEG_BONUS).toFixed(1) + ' ур. к силе и скорости бега. Чем ближе к 100 %, тем медленнее растёт.</div></div>';
-  if (allMaxed() && save.life < 3) {
+  if (allMaxed() && save.life < 10) {
     const n = save.life + 1;
-    h += '<div class="tcard life"><header><h3>Перерождение</h3><span class="lv">' + save.life + ' из 3</span></header><div class="tnote">Всё прокачано до потолка. Перерождение сбросит уровни до ' + START[n] + ', но поднимет потолок до ' + CAPS[n] + ' и монет за забег станет ×' + LIFE_MULT[n] + '. Рекорды, открытые дистанции и монеты остаются.</div><button class="btn primary" id="rebirthBtn" type="button">' + (rebirthArmed ? 'ТОЧНО РОДИТЬСЯ ЗАНОВО?' : 'ПЕРЕРОДИТЬСЯ') + '</button></div>';
-  } else if (save.life < 3) {
-    h += '<div class="tcard"><header><h3>Перерождение</h3><span class="lv">закрыто</span></header><div class="tnote">Прокачай всё до ур. ' + cap + ', тогда можно переродиться. Мировые рекорды откроются после трёх перерождений.</div></div>';
+    h += '<div class="tcard life"><header><h3>Перерождение</h3><span class="lv">' + save.life + ' из 10</span></header><div class="tnote">Всё прокачано до потолка. Перерождение сбросит уровни до ' + START[n] + ', но поднимет потолок до ' + CAPS[n] + ' и монет за забег станет ×' + LIFE_MULT[n] + '. Рекорды, открытые дистанции и монеты остаются.</div><button class="btn primary" id="rebirthBtn" type="button">' + (rebirthArmed ? 'ТОЧНО РОДИТЬСЯ ЗАНОВО?' : 'ПЕРЕРОДИТЬСЯ') + '</button></div>';
+  } else if (save.life < 10) {
+    h += '<div class="tcard"><header><h3>Перерождение</h3><span class="lv">закрыто</span></header><div class="tnote">Прокачай всё до ур. ' + cap + ', тогда можно переродиться. Мировые рекорды откроются после десяти перерождений.</div></div>';
   } else {
     let list = '';
     DISTS.forEach(d => { list += '<div class="' + (save.wr[d] ? 'ok' : '') + '"><span>' + d + ' м</span><span>' + (save.wr[d] ? 'побит' : WR[d].t.toFixed(2)) + '</span></div>'; });
     list += '<div class="' + (save.wr.j ? 'ok' : '') + '"><span>Прыжок</span><span>' + (save.wr.j ? 'побит' : WR_JUMP.d.toFixed(2)) + '</span></div>';
-    h += '<div class="tcard life"><header><h3>Охота за рекордами</h3><span class="lv">' + Object.keys(save.wr).length + ' из 5</span></header><div class="tnote">' + (save.legend ? 'Все рекорды мира побиты. Ты легенда.' : allMaxed() ? 'Ты на максимуме. Теперь рекорд реально побить, но нужен почти идеальный темп и реакция.' : 'Прокачай всё до ур. 20, иначе рекорд не достать.') + '</div><div class="wrlist">' + list + '</div></div>';
+    h += '<div class="tcard life"><header><h3>Охота за рекордами</h3><span class="lv">' + Object.keys(save.wr).length + ' из 7</span></header><div class="tnote">' + (save.legend ? 'Все рекорды мира побиты. Ты легенда.' : allMaxed() ? 'Ты на максимуме. Теперь рекорд реально побить, но нужен почти идеальный темп и реакция.' : 'Прокачай всё до ур. 34, иначе рекорд не достать.') + '</div><div class="wrlist">' + list + '</div></div>';
   }
   h += '<div class="tcard"><header><h3>Потенциал</h3><span class="lv">идеальный бег</span></header><table class="pot"><thead><tr><th></th><th>Сейчас</th><th>Рекорд</th></tr></thead><tbody>';
   DISTS.forEach(d => {
-    const tt = idealTime(effNow(), d);
+    const tt = idealTime(effNow(), d, gear, save.life);
     h += '<tr><th>' + d + ' м</th><td class="' + (tt < WR[d].t ? 'ok' : '') + '">' + tt.toFixed(2) + ' с</td><td class="dim">' + WR[d].t.toFixed(2) + ' с</td></tr>';
   });
   h += '</tbody></table><div class="tnote">Время при безупречном темпе и реакции 0.20 с. В реальном забеге оно хуже.</div></div>';
@@ -986,6 +1057,7 @@ $('trBody').addEventListener('click', e => {
       setTimeout(() => { if (resetArmed) { resetArmed = 0; if (!$('s-train').hidden) renderTrain(); } }, 3500);
     } else {
       save = defaults();
+      club();
       persist();
       resetArmed = 0;
       reborn = false;
@@ -1000,9 +1072,10 @@ $('trBody').addEventListener('click', e => {
       rebirthArmed = Date.now();
       renderTrain();
       setTimeout(() => { if (rebirthArmed) { rebirthArmed = 0; if (!$('s-train').hidden) renderTrain(); } }, 3500);
-    } else if (allMaxed() && save.life < 3) {
+    } else if (allMaxed() && save.life < 10) {
       rebirthArmed = 0;
       save.life++;
+      club();
       const s = START[save.life];
       save.lv = { power: s, speed: s, endur: s };
       save.pb = {};
@@ -1042,27 +1115,36 @@ function rivalLevels(avg, mult) {
   const pick = () => clamp(Math.round(base + (Math.random() * 2 - 1)), 0, MAXL);
   return { power: pick(), speed: pick(), endur: pick() };
 }
-function startRace(dist) {
+function startRace(dist, practice = '') {
   if (!renderer) return;
   fxReset();
   fxRoll();
   race.token++;
   race.dist = dist;
+  race.stadiumTaps = 0;
+  const c = club();
+  race.attempt = {dist, practice, date:SprintClub.daily(c,SprintClub.dateKey(),save.unlocked).date, cleanStart:false, precise:0, lateSteps:0};
+  race.samples = [0];
+  race.splits = [];
+  race.oldTrace = c.traces[dist];
+  race.extra = 0;
+  race.photo = null;
   mode = 'race';
   worldTrack.visible = true;
   worldJump.visible = false;
   buildTrack(dist);
-  const me = makeRunner({ shirt: 0xe2553a, skin: SKINS[0] });
+  const me = makeRunner({ player:true, shirt: SprintClub.goods[club().wear['Форма']]?.[3] || 0xe2553a, skin: SKINS[0] });
   const ghost = makeRunner({ ghost: true });
   const ev = effNow();
   const avg = (ev.power + ev.speed + ev.endur) / 3;
   const mults = [0.85, 1.0, 1.2];
   const skins = SKINS.slice(1).sort(() => Math.random() - 0.5);
   const rivals = R_LANES.map((lane, i) => {
-    const runner = makeRunner({ shirt: RIVAL_SHIRTS[i], skin: skins[i % skins.length] });
-    const st = statsFor(rivalLevels(avg, mults[i]));
+    const build={height:.92+Math.random()*.16,width:.87+Math.random()*.24,style:Math.floor(Math.random()*3),hair:[0x221910,0x503321,0xa07743][Math.floor(Math.random()*3)]};
+    const shirt=new THREE.Color(RIVAL_SHIRTS[i]).offsetHSL((Math.random()-.5)*.25,0,(Math.random()-.5)*.08);
+    const runner = makeRunner({shirt,skin:skins[i % skins.length],build});
     const rt = 0.17 + Math.random() * 0.14;
-    const sim = simulate(st, dist, rt, 0.9 + Math.random() * 0.08);
+    const sim = rivalSim(rivalLevels(avg, mults[i]), dist, rt, 0.9 + Math.random() * 0.08);
     runner.root.position.set(laneX(lane), 0, RUN_OFFSET);
     return { runner, sim, rt, lane };
   });
@@ -1073,14 +1155,26 @@ function startRace(dist) {
   race.ghost = ghost;
   race.rivals = rivals;
   race.ghostSim = ghostSim(dist);
-  const pst = Object.assign({}, statsFor(effNow()));
+  if ((practice==='duel' || (!practice && c.personal && save.life>=3)) && race.oldTrace) {
+    const trace=race.oldTrace;
+    race.ghostSim={dt:0.1,xs:trace.xs,vEnd:0};
+  }
+  race.ghostOffset=0;
+  race.gear = SprintClub.equippedBuffs(club());
+  const pst = competitiveStats(effNow(), dist, race.gear, save.life);
   race.s0 = stamNow();
-  race.need = NEED[dist] * (1 - 0.45 * erNow());
+  race.need = raceEnergy(dist, race.gear);
   race.faint = false;
   race.slowT = 0;
   if (race.s0 < race.need) pst.vmax *= 0.8 + 0.2 * (race.s0 / race.need);
   stamSet(race.s0 - race.need);
+  persist();
   sprinter = new Sprinter(pst);
+  if(practice==='duel'){
+    sprinter.x=dist-50;
+    sprinter.v=pst.vmax*.85;
+    race.ghostOffset=Math.max(0,race.ghostSim.xs.findIndex(x=>x>=dist-50))*.1;
+  }
   race.early = false;
   race.cleanT = 0;
   race.totT = 0;
@@ -1131,9 +1225,14 @@ function raceTap(nowS) {
   if (!sprinter.started) {
     const rt = nowS - race.tGun;
     if (rt < 0.1) race.early = true;
-    race.rtEff = Math.max(0.11, rt - 0.08) + (race.early ? 0.2 : 0);
+    race.rtEff = Math.max(MIN_REACTION, rt - 0.08) + (race.early ? 0.2 : 0);
   }
-  sprinter.tap(nowS);
+  if(!sprinter.started) race.attempt.cleanStart=!race.early;
+  const tap=sprinter.tap(nowS);
+  if(!tap.ignored && sprinter.steps>=3 && Math.abs(sprinter.ratio(nowS)-1)<=.07){
+    race.attempt.precise++;
+    if(sprinter.x>=race.dist/2)race.attempt.lateSteps++;
+  }
 }
 function vOf(sim, t) {
   return (posAt(sim, t) - posAt(sim, t - 0.06)) / 0.06;
@@ -1187,7 +1286,14 @@ function raceTick(dt, nowS) {
   if (live) {
     race.acc = Math.min(race.acc + dt, 0.25);
     while (race.acc >= STEP) {
+      const previous=sprinter.x;
       sprinter.step(STEP, nowS);
+      if(race.state==='run' && sprinter.started){
+        const elapsed=race.rtEff+sprinter.tm;
+        while(race.samples.length*.1<=elapsed) race.samples.push(Math.round((race.samples.length*.1<race.rtEff?0:sprinter.x)*100)/100);
+        const mark=Math.min(race.dist,(race.splits.length+1)*50);
+        if(previous<mark && sprinter.x>=mark)race.splits.push(elapsed-(sprinter.x-mark)/Math.max(.01,sprinter.v));
+      }
       race.acc -= STEP;
       if (race.state === 'run' && sprinter.x >= race.dist) onFinish();
     }
@@ -1203,7 +1309,11 @@ function raceTick(dt, nowS) {
     me.root.position.y = 0.06 * k;
   }
   poseRunner(me, me.phase, sprinter.v, pm);
-  const gx = moveAuto(race.ghost, race.ghostSim, 0.146, tReal, dt);
+  if(race.state==='finished'){
+    if(club().wear['Жест']===5)me.armL.rotation.x=me.armR.rotation.x=-2.8;
+    if(club().wear['Жест']===6)me.torso.rotation.x=-.95;
+  }
+  const gx = moveAuto(race.ghost, race.ghostSim, 0.146, tReal+race.ghostOffset, dt);
   const rx = race.rivals.map(r => moveAuto(r.runner, r.sim, r.rt, tReal, dt));
   const px = sprinter.x;
   cam.k = Math.min(8, cam.k + dt * 2);
@@ -1225,11 +1335,12 @@ function raceTick(dt, nowS) {
   if (live) {
     const dx = gx - px;
     const gd = $('gdelta');
+    const opponent=race.ghostSim===ghostSim(race.dist)?'Мировой ориентир':'Личный призрак';
     if (dx > 0.05) {
-      gd.textContent = 'Рекорд впереди на ' + dx.toFixed(1) + ' м';
+      gd.textContent = opponent+' впереди на ' + dx.toFixed(1) + ' м';
       gd.className = 'behind';
     } else {
-      gd.textContent = 'Ты быстрее рекорда на ' + Math.max(0, -dx).toFixed(1) + ' м';
+      gd.textContent = opponent+' позади на ' + Math.max(0, -dx).toFixed(1) + ' м';
       gd.className = 'ahead';
     }
   }
@@ -1266,11 +1377,16 @@ function doFaint(why) {
   sprinter.live = false;
   setCall('ОБМОРОК', 'bad');
   stamSet(0.05);
-  save.faints = (save.faints || 0) + 1;
+  if(!race.attempt.practice)save.faints = (save.faints || 0) + 1;
+  race.extra=SprintClub.settle(save,race.attempt,false,BASE_PAY[race.dist]);
   persist();
   $('blk').style.opacity = '0.96';
   const tok = race.token;
   setTimeout(() => { if (tok === race.token && mode === 'race') showFaint(); }, 2300);
+}
+function recoveryText(){
+  const need=raceEnergy(race.dist, race.gear);
+  return Math.round(stamNow()*100)+' % · до рекомендуемого запаса '+Math.ceil(Math.max(0,need-stamNow())*recSec())+' с';
 }
 function showFaint() {
   show('result');
@@ -1283,8 +1399,8 @@ function showFaint() {
   $('resBanners').innerHTML = '<div class="banner bad">' + (race.faintWhy === 'slow' ? 'Слишком медленно: организм не потянул, и ты упал.' : 'Ты не успел восстановиться после прошлой нагрузки и не добежал.') + '</div>';
   $('resRows').innerHTML = rowsHtml([
     ['Пробежал', Math.round(race.faintX) + ' из ' + race.dist + ' м'],
-    ['Силы', 'вернутся примерно через ' + Math.ceil((1 - stamNow()) * recSec()) + ' с'],
-    ['Монеты', '+0 М', 'gold']
+    ['Силы', recoveryText()],
+    ['Задания', '+'+race.extra+' М', 'gold']
   ]);
 }
 function onFinish() {
@@ -1294,11 +1410,21 @@ function onFinish() {
   race.state = 'finished';
   stamSet(Math.max(0, stamNow() - race.need * 0.35 * clamp(fadeDrop(sprinter.p, sprinter.tm) / 0.3, 0, 1)));
   sprinter.live = false;
+  if(race.attempt.practice){
+    show('result');$('resKicker').textContent='Тренировка';$('resTitle').textContent=race.attempt.practice==='duel'?'Финишная дуэль':'Тренировка с чемпионом';
+    $('resTimeWrap').hidden=false;$('resTime').textContent=race.finishT.toFixed(2);$('resBanners').textContent='';
+    const rival=race.attempt.practice==='duel'?race.oldTrace.time-race.ghostOffset:WR[race.dist].t;
+    $('resRows').innerHTML=rowsHtml([['Соперник',rival.toFixed(2)+' с'],['Разница',(race.finishT-rival).toFixed(2)+' с']]);
+    return;
+  }
   const res = settle();
   setCall('ФИНИШ', 'go');
   beep(880, 0.25, 'triangle', 0.15);
   const tok = race.token;
-  setTimeout(() => { if (tok === race.token && mode === 'race') showResult(res); }, 1500);
+  setTimeout(() => { if (tok === race.token && mode === 'race') {
+    if(save.life>=4){renderer.render(scene,camera);race.photo=renderer.domElement.toDataURL('image/png');}
+    showResult(res);
+  } }, 1500);
 }
 function checkLegend() {
   if (DISTS.every(d => save.wr[d]) && save.wr.j && !save.legend) {
@@ -1314,8 +1440,15 @@ function settle() {
   const pb = !prev || T < prev;
   if (pb) save.pb[d] = T;
   if (!save.best[d] || T < save.best[d]) save.best[d] = T;
+  if(!race.oldTrace || T<race.oldTrace.time){
+    race.samples.push(d);
+    club().traces[d]={time:T,xs:race.samples,splits:race.splits.slice()};
+  }
+  race.extra=SprintClub.settle(save,race.attempt,true,BASE_PAY[d]);
   const clean = race.cleanT / Math.max(0.1, race.totT);
   const pay = racePay(d, place, pb, clean, save.life);
+  pay.gearBonus = SprintClub.sponsorBonus(pay.total, place, pb, race.gear);
+  pay.total += pay.gearBonus;
   save.coins += pay.total;
   save.runs++;
   const unlocked = [];
@@ -1327,8 +1460,8 @@ function settle() {
     }
   });
   const beat = T < WR[d].t;
-  const wr = beat && save.life === 3;
-  if (wr) save.wr[d] = true;
+  const wr = beat && save.life >= RECORD_REBIRTH;
+  if (wr) {save.wr[d] = true; club().cup ||= d+' м · '+T.toFixed(2)+' с';}
   const legend = wr ? checkLegend() : false;
   persist();
   return { T, place, pb, prev, pay, clean, unlocked, wr, legend, notYet: beat && !wr, rt: race.rtEff, early: race.early };
@@ -1347,11 +1480,15 @@ function showResult(res) {
   let banners = '';
   if (res.legend) banners += '<div class="banner gold">Все рекорды мира побиты. Ты легенда спринта.</div>';
   else if (res.wr) banners += '<div class="banner gold">Мировой рекорд побит: ' + res.T.toFixed(2) + ' против ' + WR[d].t.toFixed(2) + ' с</div>';
-  else if (res.notYet) banners += '<div class="banner">Быстрее рекорда мира, но он засчитывается только в четвёртой жизни.</div>';
+  else if (res.notYet) banners += '<div class="banner">Быстрее рекорда мира, но он засчитывается после десятого ребёрта.</div>';
   res.unlocked.forEach(n => { banners += '<div class="banner">Открыта дистанция ' + n + ' м</div>'; });
   if (res.pb && res.prev) banners += '<div class="banner">Личный рекорд жизни: быстрее на ' + (res.prev - res.T).toFixed(2) + ' с</div>';
   if (res.early) banners += '<div class="banner bad">Ранний старт: +0.20 с</div>';
   $('resBanners').innerHTML = banners;
+  if(race.photo){
+    const button=document.createElement('button');button.className='btn';button.textContent='Сохранить фотофиниш';
+    button.onclick=()=>finishPhoto(race.photo,d,res.T);$('resBanners').append(button);
+  }
   const gap = res.T - WR[d].t;
   const p = res.pay;
   const rows = [
@@ -1359,10 +1496,18 @@ function showResult(res) {
     ['Чистый темп', Math.round(res.clean * 100) + ' %'],
     ['За ' + res.place + ' место', '+' + p.placed.toFixed(0)]
   ];
+  if(race.extra)rows.push(['За задания','+'+race.extra+' М']);
+  if(save.life>=6)race.splits.forEach((t,i)=>{
+    const segment=t-(race.splits[i-1]||0),old=race.oldTrace?.splits;
+    const delta=old?.[i]!=null?segment-(old[i]-(old[i-1]||0)):null;
+    rows.push([Math.min((i+1)*50,d)+' м',segment.toFixed(2)+' с'+(delta===null?'':' ('+(delta>0?'+':'')+delta.toFixed(2)+')')]);
+  });
   if (p.pbB) rows.push(['Личный рекорд', '+' + p.pbB.toFixed(0)]);
+  if (p.gearBonus) rows.push(['Премия спонсора', '+' + p.gearBonus + ' М']);
   if (p.cleanB) rows.push(['Чистый темп 70%+', '+' + p.cleanB.toFixed(0)]);
+  rows.push(['Силы перед реваншем', recoveryText()]);
   rows.push(['Бонус жизни', '×' + p.k]);
-  rows.push(['Монеты', '+' + p.total + ' М', 'gold']);
+  rows.push(['Всего монет', '+' + (p.total+race.extra) + ' М', 'gold']);
   rows.push(['Мировой рекорд', WR[d].t.toFixed(2) + ' с (' + (gap > 0 ? '+' : '') + gap.toFixed(2) + ')']);
   $('resRows').innerHTML = rowsHtml(rows);
 }
@@ -1404,7 +1549,7 @@ function buildJump() {
   const wrLine = new THREE.MeshBasicMaterial({ color: 0xff5b5b });
   g.add(flat(3.0, 0.06, wrLine, 0, 0.014, -WR_JUMP.d));
   g.add(flat(3.0, 0.43, labelMat('МИРОВОЙ РЕКОРД 3.71 м', 768, 110, '#ff5b5b', { w: 8, c: 'rgba(60,30,10,0.85)' }, '700 54px ' + FONT_D), 0, 0.016, -WR_JUMP.d + 0.3));
-  J.runner = makeRunner({ shirt: 0xe2553a, skin: SKINS[0] });
+  J.runner = makeRunner({ player:true, shirt: SprintClub.goods[club().wear['Форма']]?.[3] || 0xe2553a, skin: SKINS[0] });
   g.add(J.runner.root);
   const ringGeo = new THREE.RingGeometry(0.46, 0.5, 40);
   const ringMat = new THREE.MeshBasicMaterial({ color: 0xf3c34f, transparent: true, opacity: 0.95, depthWrite: false });
@@ -1431,6 +1576,10 @@ function jumpInfo() {
 function enterJump() {
   if (!renderer) return;
   fxReset();
+  const old=J.runner.root,parent=old.parent;
+  parent.remove(old);disposeGroup(old);
+  J.runner=makeRunner({player:true,shirt:SprintClub.goods[club().wear['Форма']]?.[3]||0xe2553a,skin:SKINS[0]});
+  parent.add(J.runner.root);
   mode = 'jump';
   worldTrack.visible = false;
   worldJump.visible = true;
@@ -1466,8 +1615,7 @@ function jumpFaint() {
   $('jmDist').textContent = '0.00';
   $('jmBanners').innerHTML = '<div class="banner bad">Не хватило сил: ты упал в обморок.</div>';
   $('jmRows').innerHTML = rowsHtml([
-    ['Силы', 'вернутся через ' + Math.ceil((1 - stamNow()) * recSec()) + ' с'],
-    ['Монеты', '+0 М', 'gold']
+    ['Силы', 'вернутся через ' + Math.ceil((1 - stamNow()) * recSec()) + ' с']
   ]);
   $('jmResult').hidden = false;
   $('jmHelp').textContent = '';
@@ -1533,9 +1681,10 @@ function jumpDone() {
   const pay = jumpPay(d, lifePb, save.life);
   save.coins += pay.total;
   let legend = false;
-  const wrj = d >= WR_JUMP.d && save.life === 3;
+  const wrj = d >= WR_JUMP.d && save.life === 10;
   if (wrj) {
     save.wr.j = true;
+    club().cup ||= 'Прыжок · '+d.toFixed(2)+' м';
     legend = checkLegend();
   }
   persist();
@@ -1548,7 +1697,13 @@ function jumpDone() {
   let banners = '';
   if (legend) banners += '<div class="banner gold">Все рекорды мира побиты. Ты легенда спринта.</div>';
   else if (d >= WR_JUMP.d) banners += '<div class="banner gold">Мировой рекорд побит</div>';
-  else if (pb && prev) banners += '<div class="banner">Личный рекорд: +' + ((d - prev) * 100).toFixed(0) + ' см</div>';
+  else if (pb && prev) {
+    const mm = (d - prev) * 1000;
+    const gain = mm < 0.1 ? 'менее 0,1 мм'
+      : mm < 10 ? '+' + mm.toFixed(1).replace('.', ',') + ' мм'
+      : '+' + Math.round(mm / 10) + ' см';
+    banners += '<div class="banner">Личный рекорд: ' + gain + '</div>';
+  }
   $('jmBanners').innerHTML = banners;
   $('jmRows').innerHTML = rowsHtml([
     ['Сила замаха', Math.round(J.q * 100) + ' %'],
@@ -1617,6 +1772,25 @@ function tick(ms) {
 tick.last = performance.now();
 
 const padEl = $('pad');
+document.addEventListener('pointerdown', event => {
+  if (!event.isPrimary || event.button !== 0) return;
+  if (activeScreen !== 'race' || race.dist !== 60 || race.state !== 'run' || race.attempt.practice || race.stadiumTaps >= 7) return;
+
+  const x = event.clientX / window.innerWidth;
+  const trackBottom = document.querySelector('#s-race .tempo').getBoundingClientRect().top;
+  if (event.clientY < 0 || event.clientY >= trackBottom || (x > 0.30 && x < 0.70)) return;
+
+  const left = x <= 0.30;
+  const needsLeft = race.stadiumTaps < 5;
+  race.stadiumTaps = left === needsLeft ? race.stadiumTaps + 1 : Number(left);
+  if (race.stadiumTaps === 7) {
+    const bonus = 500 * (save.life + 1);
+    save.coins += bonus;
+    persist();
+    $('tip').textContent = '+' + bonus + ' монет';
+    beep(880, 0.18, 'triangle', 0.12);
+  }
+}, true);
 padEl.addEventListener('pointerdown', e => {
   e.preventDefault();
   raceTap(performance.now() / 1000);
@@ -1678,7 +1852,7 @@ $('jmBack').addEventListener('click', () => {
 $('jmBtn').addEventListener('click', jumpPress);
 $('resAgain').addEventListener('click', () => {
   audio();
-  startRace(race.dist);
+  startRace(race.dist,race.attempt.practice);
 });
 $('resMenu').addEventListener('click', () => {
   race.token++;
@@ -1692,7 +1866,7 @@ $('sndBtn').addEventListener('click', () => {
   $('sndBtn').textContent = 'Звук: ' + (save.sound ? 'вкл' : 'выкл');
 });
 
-const RP = { phase: 'idle', t: 0, p: 0, reps: 0, perfect: 0, streak: 0, bestStreak: 0, lives: 3, tapT: -9, msg: '', msgT: -9, msgGood: true, cv: null, ctx: null, w: 320, h: 230, dpr: 1, res: null, cool: 0 };
+const RP = { phase: 'idle', t: 0, p: 0, reps: 0, perfect: 0, streak: 0, bestStreak: 0, lives: 3, tapT: -9, msg: '', msgT: -9, msgGood: true, cv: null, ctx: null, w: 320, h: 230, dpr: 1, res: null };
 const ROPE_LEN = 45;
 function ropeOmega(t) {
   return 0.85 + 0.85 * Math.min(1, t / 35);
@@ -1731,7 +1905,8 @@ function ropeReset() {
   $('rpResult').hidden = true;
   $('rpBox').hidden = false;
   $('rpBtnText').textContent = 'НАЧАТЬ';
-  $('rpHelp').textContent = 'Жми «Прыжок», когда скакалка идёт вниз к ногам. Пока ты в воздухе, жать бесполезно. 3 касания и конец.';
+  $('rpHelp').textContent = 'Жди зелёной кнопки и тапни один раз за оборот. После трёх ошибок серия закончится.';
+  $('rpBtn').classList.remove('rope-ready');
   ropeHud();
   ropeInfo();
   ropeSize();
@@ -1743,17 +1918,19 @@ function ropeHud() {
   $('rpLives').textContent = RP.lives;
 }
 function ropePress() {
+  if (RP.phase === 'done') {
+    ropeReset();
+  }
   if (RP.phase === 'idle') {
     const s0 = stamNow();
     if (s0 < 0.1) {
       RP.phase = 'done';
-      RP.cool = 0.8;
       stamSet(0.05);
       save.faints = (save.faints || 0) + 1;
       persist();
       $('rpBig').textContent = 0;
       $('rpBanners').innerHTML = '<div class="banner bad">Не хватило сил: ты упал в обморок.</div>';
-      $('rpRows').innerHTML = rowsHtml([['Силы', 'вернутся через ' + Math.ceil((1 - stamNow()) * recSec()) + ' с'], ['Монеты', '+0 М', 'gold']]);
+      $('rpRows').innerHTML = rowsHtml([['Силы', 'вернутся через ' + Math.ceil((1 - stamNow()) * recSec()) + ' с']]);
       $('rpBox').hidden = true;
       $('rpResult').hidden = false;
       $('rpHelp').textContent = '';
@@ -1765,17 +1942,21 @@ function ropePress() {
     RP.phase = 'run';
     RP.t = 0;
     RP.p = 0.1;
-    $('rpBtnText').textContent = 'ПРЫЖОК!';
-    $('rpHelp').textContent = '';
+    ropePrompt();
   } else if (RP.phase === 'run') {
     if (RP.t - RP.tapT >= 0.5) {
       RP.tapT = RP.t;
       beep(420, 0.05, 'triangle', 0.08);
     }
-  } else if (RP.phase === 'done') {
-    if (RP.cool > 0) return;
-    ropeReset();
   }
+}
+function ropePrompt() {
+  const secondsToPass = (1 - RP.p % 1) / ropeOmega(RP.t);
+  const inAir = RP.t - RP.tapT < 0.5;
+  const ready = !inAir && secondsToPass >= 0.08 && secondsToPass <= 0.36;
+  const label = ready ? 'ПРЫЖОК!' : inAir ? 'В ВОЗДУХЕ' : 'ЖДИ…';
+  $('rpBtn').classList.toggle('rope-ready', ready);
+  if ($('rpBtnText').textContent !== label) $('rpBtnText').textContent = label;
 }
 function ropeOnPass() {
   const d = RP.t - RP.tapT;
@@ -1794,7 +1975,7 @@ function ropeOnPass() {
   } else {
     RP.lives--;
     RP.streak = 0;
-    RP.msg = d < 0.05 ? 'ПОЗДНО' : 'РАНО';
+    RP.msg = RP.tapT < 0 || d > 1 / ropeOmega(RP.t) ? 'ПРОПУСК' : d < 0.05 ? 'ПОЗДНО' : 'РАНО';
     RP.msgGood = false;
     beep(180, 0.18, 'sawtooth', 0.1);
   }
@@ -1807,23 +1988,20 @@ function ropeOnPass() {
   ropeHud();
 }
 function ropeTick(dt) {
-  if (RP.cool > 0) RP.cool -= dt;
   if (RP.phase === 'run') {
     RP.t += dt;
     const p0 = RP.p;
     RP.p += ropeOmega(RP.t) * dt;
     if (Math.floor(RP.p) > Math.floor(p0)) ropeOnPass();
     if (RP.lives <= 0 || RP.t >= ROPE_LEN) ropeFinish();
+    else ropePrompt();
   }
   if (!$('rpBox').hidden) ropeDraw();
 }
 function ropeFinish() {
   RP.phase = 'done';
-  RP.cool = 0.8;
   stamSet(RP.faint ? 0.05 : Math.max(0.05, RP.sNow));
-  if (RP.faint) {
-    save.faints = (save.faints || 0) + 1;
-  }
+  if (RP.faint) save.faints = (save.faints || 0) + 1;
   const reps = RP.reps;
   const perf = reps ? RP.perfect / reps : 0;
   const legsBefore = save.legs;
@@ -1851,6 +2029,7 @@ function ropeFinish() {
   $('rpBox').hidden = true;
   $('rpResult').hidden = false;
   $('rpHelp').textContent = '';
+  $('rpBtn').classList.remove('rope-ready');
   $('rpBtnText').textContent = 'ЕЩЁ РАЗ';
   ropeInfo();
 }
@@ -1917,10 +2096,12 @@ function ropeDraw() {
 }
 const rpBtn = $('rpBtn');
 rpBtn.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || !e.isPrimary) return;
   e.preventDefault();
   audio();
   ropePress();
 });
+rpBtn.addEventListener('click', e => { if (e.detail === 0) { audio(); ropePress(); } });
 rpBtn.addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'Enter') e.preventDefault(); });
 $('rpBack').addEventListener('click', () => { enterHome(); });
 $('toRope').addEventListener('click', () => {
@@ -1928,6 +2109,49 @@ $('toRope').addEventListener('click', () => {
   enterRope();
 });
 
+const clubUI=createClubUI({save:()=>save,dist:()=>selDist,base:d=>BASE_PAY[d],persist,signal:gunshot,practice:type=>startRace(selDist,type)});
+if(window.SprintUpdates){
+  $('updateBtn').hidden=false;
+  $('updateBtn').onclick=()=>window.SprintUpdates.manualCheck();
+}
+$('clubBtn').onclick=()=>{clubUI.render();show('club');};
+$('clubBack').onclick=()=>{clubUI.cancelDrill();trackDist=0;if(renderer)enterHome();else {show('home');renderHome();}};
+window.sprintBack = () => {
+  if (activeScreen === 'home') {
+    if (exitTimer) {
+      cancelExit();
+      persist();
+      return true;
+    }
+    $('exitToast').hidden = false;
+    exitTimer = setTimeout(cancelExit, 2500);
+    return false;
+  }
+
+  const backButton = {train:'trBack', help:'hpBack', jump:'jmBack', rope:'rpBack', club:'clubBack', result:'resMenu'};
+  const fromRace = activeScreen === 'race' || activeScreen === 'result';
+  const practice = fromRace && race.attempt?.practice;
+  if (activeScreen === 'race') {
+    race.token++;
+    enterHome();
+  } else {
+    $(backButton[activeScreen]).click();
+  }
+  if (practice) $('clubBtn').click();
+  return false;
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden) cancelExit(); });
+function finishPhoto(src,dist,time){
+  const image=new Image();image.onload=()=>{
+    const c=document.createElement('canvas');c.width=image.width;c.height=image.height;
+    const ctx=c.getContext('2d');ctx.drawImage(image,0,0);
+    const size=Math.max(18,Math.round(c.width*.045));ctx.fillStyle='#101624';ctx.fillRect(0,c.height-size*3,c.width,size*3);
+    ctx.fillStyle='#fff';ctx.font='bold '+size+'px sans-serif';ctx.fillText(dist+' м   ·   '+time.toFixed(2)+' с   ·   №'+club().bib,size,c.height-size);
+    const png=c.toDataURL('image/png');
+    if(window.SprintPhotos)window.SprintPhotos.save(png);
+    else {const a=document.createElement('a');a.download='Sprint-'+dist+'m.png';a.href=png;a.click();}
+  };image.src=src;
+}
 function boot() {
   if (renderer) {
     BOX = new THREE.BoxGeometry(1, 1, 1);

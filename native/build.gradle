@@ -1,0 +1,15 @@
+plugins { id 'com.android.application' version '8.13.2' }
+android {
+    namespace 'com.maks3592.sprint'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.maks3592.sprint'
+        minSdk 24
+        targetSdk 35
+        versionCode 25
+        versionName '2.0-beta.15'
+    }
+    buildTypes { debug { applicationIdSuffix '.preview' } }
+    sourceSets.main.assets.srcDirs = ['../www']
+    sourceSets.main.res.srcDirs += '../android-icons'
+}

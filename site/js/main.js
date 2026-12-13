@@ -5,7 +5,7 @@
         url: 'apk/RealisticSprintSimulator.apk',
         fallback: 'https://github.com/Xbow3ry/realistic-sprint-simulator/releases/download/android-preview/RealisticSprintSimulator-Preview.apk',
         name: 'RealisticSprintSimulator.apk',
-        size: 592189,
+        size: 598505,
         type: 'application/vnd.android.package-archive',
     };
 

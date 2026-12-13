@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -93,23 +95,60 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
   site:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'release' && !github.event.release.prerelease)
     runs-on: ubuntu-latest
+    concurrency:
+      group: sprint-pages
+      cancel-in-progress: true
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
+        with:
+          ref: main
+
       - name: Сборка сайта
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           mkdir -p _site/apk
           cp -r index.html site docs _site/
-          base=https://github.com/Xbow3ry/realistic-sprint-simulator/releases/download/android-preview
-          curl --fail --silent --show-error --location --retry 3 "$base/update.json" -o /tmp/sprint-update.json
-          curl --fail --silent --show-error --location --retry 3 "$base/RealisticSprintSimulator-Preview.apk" -o _site/apk/RealisticSprintSimulator.apk
-          jq -er '.sha256 | select(test("^[0-9a-fA-F]{64}$"))' /tmp/sprint-update.json > /tmp/sprint-sha
-          printf '%s  %s\n' "$(cat /tmp/sprint-sha)" '_site/apk/RealisticSprintSimulator.apk' | sha256sum -c -
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$RUNNER_TEMP/sprint-release.json"
+          jq -e '[.assets[] | select(.name | endswith(".apk"))] | select(length == 1) | .[0]' "$RUNNER_TEMP/sprint-release.json" > "$RUNNER_TEMP/sprint-apk.json"
+          url=$(jq -er '.browser_download_url' "$RUNNER_TEMP/sprint-apk.json")
+          sha=$(jq -er '.digest | select(test("^sha256:[0-9a-fA-F]{64}$")) | sub("^sha256:"; "")' "$RUNNER_TEMP/sprint-apk.json")
+          apk=_site/apk/RealisticSprintSimulator.apk
+          curl --fail --silent --show-error --location --retry 3 "$url" -o "$apk"
+          printf '%s  %s\n' "$sha" "$apk" | sha256sum -c -
+          export SPRINT_RELEASE_URL="$url"
+          export SPRINT_RELEASE_TAG=$(jq -er '.tag_name | select(test("^v[0-9]+[.][0-9]+(-beta[.][0-9]+)?$"))' "$RUNNER_TEMP/sprint-release.json")
+          export SPRINT_APK_SIZE=$(wc -c < "$apk")
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          version = os.environ['SPRINT_RELEASE_TAG'].removeprefix('v').replace('-beta.', ' beta ')
+          url = os.environ['SPRINT_RELEASE_URL']
+          size = int(os.environ['SPRINT_APK_SIZE'])
+          mib = f'{size / 1048576:.1f}'.replace('.', ',') + ' МБ'
+          page = Path('_site/index.html')
+          text = page.read_text(encoding='utf-8')
+          text = re.sub(r'(?<=data-release-version>)[^<]+', lambda _: version, text)
+          text = re.sub(r'(?<=class="js-size">)[^<]+', lambda _: mib, text)
+          text = re.sub(r'(?<=0 / )[0-9,]+ МБ', lambda _: mib, text)
+          text = re.sub(r'(class="dl-direct" href=")[^"]+', lambda m: m[1] + url, text)
+          text = re.sub(r'site/js/main[.]js[?]v=[^"]+', lambda _: f'site/js/main.js?v={size}', text)
+          page.write_text(text, encoding='utf-8')
+          main = Path('_site/site/js/main.js')
+          js = main.read_text(encoding='utf-8')
+          js = re.sub(r"(?<=fallback: ')[^']+", lambda _: url, js, count=1)
+          js = re.sub(r'(?<=size: )[0-9]+', lambda _: str(size), js, count=1)
+          main.write_text(js, encoding='utf-8')
+          PY
           touch _site/.nojekyll
 
       - uses: actions/upload-pages-artifact@v3

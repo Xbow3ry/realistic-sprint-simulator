@@ -14,13 +14,14 @@
 <div id="blk"></div>
 
 <div id="ui">
+  <p class="exit-toast" id="exitToast" role="status" hidden>Нажми «Назад» ещё раз, чтобы выйти</p>
   <section id="s-home" class="screen">
     <header class="home-head">
       <div class="brand">
         <h1><span>REALISTIC</span>SPRINT<br>SIMULATOR</h1>
         <p>Ты только начал бегать. Впереди мировые рекорды.</p>
       </div>
-      <div class="chips"><button class="chip" id="sndBtn" type="button">Звук: вкл</button><button class="chip" id="helpBtn" type="button">Как играть</button></div>
+      <div class="chips"><button class="chip" id="clubBtn" type="button">Клуб</button><button class="chip" id="sndBtn" type="button">Звук: вкл</button><button class="chip" id="helpBtn" type="button">Как играть</button></div>
     </header>
     <div class="grow"></div>
     <div class="card home-card">
@@ -41,6 +42,11 @@
     </div>
   </section>
 
+  <section id="s-club" class="screen" hidden>
+    <header class="bar"><button class="back" id="clubBack" type="button">Меню</button><h2>Клуб</h2><b id="clubBalance"></b></header>
+    <div class="scroll" id="clubBody"></div>
+    <button class="btn" id="updateBtn" type="button" hidden>Проверить обновление APK</button>
+  </section>
   <section id="s-help" class="screen" hidden>
     <header class="bar">
       <button class="back" id="hpBack" type="button"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Меню</button>
@@ -52,7 +58,7 @@
         <div><em>1</em><span>Жди выстрел. Если нажать раньше, потеряешь 0,2 с.</span></div>
         <div><em>2</em><span>Жми большую кнопку в такт зелёному кольцу. Метка внизу экрана должна стоять в зелёной зоне. Быстрее или медленнее скорость падает.</span></div>
         <div><em>3</em><span>За забеги и прыжки получаешь монеты. На них качаются ноги, скорость и выносливость.</span></div>
-        <div><em>4</em><span>Когда всё прокачано до потолка, можно перерождаться: потолок растёт, монет идёт больше. Рекорды мира реально побить только после трёх перерождений.</span></div>
+        <div><em>4</em><span>Когда всё прокачано до потолка, можно перерождаться: потолок растёт, монет идёт больше. Рекорды мира реально побить только после десяти перерождений.</span></div>
       </div>
       <button class="cta" id="hpGo" type="button"><span id="hpGoText">ПОНЯТНО</span></button>
     </div>
@@ -147,6 +153,8 @@
 
 <script src="three.min.js"></script>
 <script src="breath.js"></script>
+<script src="club.js"></script>
+<script src="club-ui.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
