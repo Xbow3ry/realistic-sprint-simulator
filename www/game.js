@@ -546,7 +546,7 @@ function init3d() {
   resize();
 }
 function resize() {
-  if (!renderer) return;
+  if (!renderer || !camera) return;
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(w, h, false);
@@ -1574,16 +1574,14 @@ function jumpReset() {
 function jumpFaint() {
   J.phase = 'done';
   stamSet(0.05);
-  if(!race.attempt.practice)save.faints = (save.faints || 0) + 1;
-  race.extra=SprintClub.settle(save,race.attempt,false,BASE_PAY[race.dist]);
+  save.faints = (save.faints || 0) + 1;
   persist();
   $('meter').hidden = true;
   $('blk').style.opacity = '0.9';
   $('jmDist').textContent = '0.00';
   $('jmBanners').innerHTML = '<div class="banner bad">Не хватило сил: ты упал в обморок.</div>';
   $('jmRows').innerHTML = rowsHtml([
-    ['Силы', 'вернутся через ' + Math.ceil((1 - stamNow()) * recSec()) + ' с'],
-    ['Задания', '+'+race.extra+' М', 'gold']
+    ['Силы', 'вернутся через ' + Math.ceil((1 - stamNow()) * recSec()) + ' с']
   ]);
   $('jmResult').hidden = false;
   $('jmHelp').textContent = '';
@@ -1809,7 +1807,7 @@ $('sndBtn').addEventListener('click', () => {
   $('sndBtn').textContent = 'Звук: ' + (save.sound ? 'вкл' : 'выкл');
 });
 
-const RP = { phase: 'idle', t: 0, p: 0, reps: 0, perfect: 0, streak: 0, bestStreak: 0, lives: 3, tapT: -9, msg: '', msgT: -9, msgGood: true, cv: null, ctx: null, w: 320, h: 230, dpr: 1, res: null, cool: 0 };
+const RP = { phase: 'idle', t: 0, p: 0, reps: 0, perfect: 0, streak: 0, bestStreak: 0, lives: 3, tapT: -9, msg: '', msgT: -9, msgGood: true, cv: null, ctx: null, w: 320, h: 230, dpr: 1, res: null };
 const ROPE_LEN = 45;
 function ropeOmega(t) {
   return 0.85 + 0.85 * Math.min(1, t / 35);
@@ -1848,7 +1846,8 @@ function ropeReset() {
   $('rpResult').hidden = true;
   $('rpBox').hidden = false;
   $('rpBtnText').textContent = 'НАЧАТЬ';
-  $('rpHelp').textContent = 'Жми «Прыжок», когда скакалка идёт вниз к ногам. Пока ты в воздухе, жать бесполезно. 3 касания и конец.';
+  $('rpHelp').textContent = 'Жди зелёной кнопки и тапни один раз за оборот. После трёх ошибок серия закончится.';
+  $('rpBtn').classList.remove('rope-ready');
   ropeHud();
   ropeInfo();
   ropeSize();
@@ -1860,18 +1859,19 @@ function ropeHud() {
   $('rpLives').textContent = RP.lives;
 }
 function ropePress() {
+  if (RP.phase === 'done') {
+    ropeReset();
+  }
   if (RP.phase === 'idle') {
     const s0 = stamNow();
     if (s0 < 0.1) {
       RP.phase = 'done';
-      RP.cool = 0.8;
       stamSet(0.05);
-      if(!race.attempt.practice)save.faints = (save.faints || 0) + 1;
-  race.extra=SprintClub.settle(save,race.attempt,false,BASE_PAY[race.dist]);
+      save.faints = (save.faints || 0) + 1;
       persist();
       $('rpBig').textContent = 0;
       $('rpBanners').innerHTML = '<div class="banner bad">Не хватило сил: ты упал в обморок.</div>';
-      $('rpRows').innerHTML = rowsHtml([['Силы', 'вернутся через ' + Math.ceil((1 - stamNow()) * recSec()) + ' с'], ['Задания', '+'+race.extra+' М', 'gold']]);
+      $('rpRows').innerHTML = rowsHtml([['Силы', 'вернутся через ' + Math.ceil((1 - stamNow()) * recSec()) + ' с']]);
       $('rpBox').hidden = true;
       $('rpResult').hidden = false;
       $('rpHelp').textContent = '';
@@ -1883,17 +1883,21 @@ function ropePress() {
     RP.phase = 'run';
     RP.t = 0;
     RP.p = 0.1;
-    $('rpBtnText').textContent = 'ПРЫЖОК!';
-    $('rpHelp').textContent = '';
+    ropePrompt();
   } else if (RP.phase === 'run') {
     if (RP.t - RP.tapT >= 0.5) {
       RP.tapT = RP.t;
       beep(420, 0.05, 'triangle', 0.08);
     }
-  } else if (RP.phase === 'done') {
-    if (RP.cool > 0) return;
-    ropeReset();
   }
+}
+function ropePrompt() {
+  const secondsToPass = (1 - RP.p % 1) / ropeOmega(RP.t);
+  const inAir = RP.t - RP.tapT < 0.5;
+  const ready = !inAir && secondsToPass >= 0.08 && secondsToPass <= 0.36;
+  const label = ready ? 'ПРЫЖОК!' : inAir ? 'В ВОЗДУХЕ' : 'ЖДИ…';
+  $('rpBtn').classList.toggle('rope-ready', ready);
+  if ($('rpBtnText').textContent !== label) $('rpBtnText').textContent = label;
 }
 function ropeOnPass() {
   const d = RP.t - RP.tapT;
@@ -1912,7 +1916,7 @@ function ropeOnPass() {
   } else {
     RP.lives--;
     RP.streak = 0;
-    RP.msg = d < 0.05 ? 'ПОЗДНО' : 'РАНО';
+    RP.msg = RP.tapT < 0 || d > 1 / ropeOmega(RP.t) ? 'ПРОПУСК' : d < 0.05 ? 'ПОЗДНО' : 'РАНО';
     RP.msgGood = false;
     beep(180, 0.18, 'sawtooth', 0.1);
   }
@@ -1925,24 +1929,20 @@ function ropeOnPass() {
   ropeHud();
 }
 function ropeTick(dt) {
-  if (RP.cool > 0) RP.cool -= dt;
   if (RP.phase === 'run') {
     RP.t += dt;
     const p0 = RP.p;
     RP.p += ropeOmega(RP.t) * dt;
     if (Math.floor(RP.p) > Math.floor(p0)) ropeOnPass();
     if (RP.lives <= 0 || RP.t >= ROPE_LEN) ropeFinish();
+    else ropePrompt();
   }
   if (!$('rpBox').hidden) ropeDraw();
 }
 function ropeFinish() {
   RP.phase = 'done';
-  RP.cool = 0.8;
   stamSet(RP.faint ? 0.05 : Math.max(0.05, RP.sNow));
-  if (RP.faint) {
-    if(!race.attempt.practice)save.faints = (save.faints || 0) + 1;
-  race.extra=SprintClub.settle(save,race.attempt,false,BASE_PAY[race.dist]);
-  }
+  if (RP.faint) save.faints = (save.faints || 0) + 1;
   const reps = RP.reps;
   const perf = reps ? RP.perfect / reps : 0;
   const legsBefore = save.legs;
@@ -1970,6 +1970,7 @@ function ropeFinish() {
   $('rpBox').hidden = true;
   $('rpResult').hidden = false;
   $('rpHelp').textContent = '';
+  $('rpBtn').classList.remove('rope-ready');
   $('rpBtnText').textContent = 'ЕЩЁ РАЗ';
   ropeInfo();
 }
@@ -2036,10 +2037,12 @@ function ropeDraw() {
 }
 const rpBtn = $('rpBtn');
 rpBtn.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || !e.isPrimary) return;
   e.preventDefault();
   audio();
   ropePress();
 });
+rpBtn.addEventListener('click', e => { if (e.detail === 0) { audio(); ropePress(); } });
 rpBtn.addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'Enter') e.preventDefault(); });
 $('rpBack').addEventListener('click', () => { enterHome(); });
 $('toRope').addEventListener('click', () => {

@@ -223,6 +223,11 @@ h1, h2, p { margin: 0; }
 .wrlist div.ok { border-color: var(--gold); color: var(--gold); }
 .tcard.life { border-color: var(--tartan); }
 .ropebox { position: relative; height: 230px; border-radius: 20px; border: 1.5px solid var(--line); background: rgba(14,21,38,.9); overflow: hidden; }
+#s-rope { overflow-y: auto; overscroll-behavior: contain; }
+#s-rope .ropebox { min-height: 150px; }
+#rpBtn { flex-shrink: 0; height: clamp(88px, 17dvh, 132px); justify-content: center; touch-action: none; position: sticky; bottom: 5px; z-index: 1; }
+#rpBtn.rope-ready { background: #46d39a; color: #0b1120; box-shadow: 0 5px 0 #268965; }
+#rpBtn.rope-ready:active { box-shadow: 0 1px 0 #268965; }
 .ropebox canvas { display: block; width: 100%; height: 100%; }
 .rp-hud { position: absolute; left: 12px; right: 12px; top: 8px; display: flex; justify-content: space-between; font: 600 13px var(--f-body); color: var(--dim); }
 .rp-hud b { font: 500 15px var(--f-data); color: var(--ink); margin-left: 4px; }
