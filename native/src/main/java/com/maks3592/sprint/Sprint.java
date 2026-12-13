@@ -100,13 +100,15 @@ public class Sprint extends Activity {
         });
     }
 
-    @Override protected void onPause() { game.onPause(); super.onPause(); }
+    @Override protected void onPause() {
+        updates.pauseReminders();
+        game.onPause();
+        super.onPause();
+    }
     @Override protected void onResume() {
         super.onResume();
-        if (!updates.isBlocked()) {
-            game.onResume();
-            updates.check(false);
-        }
+        if (!updates.isBlocked()) game.onResume();
+        updates.resumeReminders();
     }
     @Override protected void onDestroy() { game.destroy(); super.onDestroy(); }
 }
