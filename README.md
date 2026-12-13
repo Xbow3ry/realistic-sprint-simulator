@@ -65,6 +65,5 @@ npx serve www
 - `www/` — игра на HTML, JavaScript и Three.js.
 - `native/` — оболочка Android с установщиком обновлений.
 - `site/` и `index.html` — сайт и калькулятор темпа.
-- [Канал публикации APK](docs/android-preview.md).
 
 Сделано с ❤️ и ☕. (вайбкодинг присутствует)
