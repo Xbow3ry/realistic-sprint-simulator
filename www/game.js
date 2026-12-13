@@ -80,8 +80,8 @@ function ghostSim(dist) {
   return sim;
 }
 
-function idealTime(lv, dist) {
-  return simulate(statsFor(lv), dist, 0.2, 1).time;
+function idealTime(lv, dist, gear) {
+  return simulate(SprintClub.raceStats(statsFor(lv), gear), dist, 0.2, 1).time;
 }
 
 class Sprinter {
@@ -250,7 +250,8 @@ const NEED = { 60: 0.2, 100: 0.35, 150: 0.55, 200: 0.75, 300: 0.88, 400: 0.97 };
 const JUMP_COST = 0.08;
 const ROPE_COST = 0.011;
 const erNow = () => clamp(effNow().endur / MAXL, 0, 1);
-const recSec = () => 75 - 25 * erNow();
+const recSec = () => (75 - 25 * erNow()) * (1 - SprintClub.equippedBuffs(club()).recovery / 100);
+const raceEnergy = (dist, gear) => NEED[dist] * (1 - 0.45 * erNow()) * (1 - gear.reserve / 100);
 function stamNow() {
   const s = typeof save.stam === 'number' ? save.stam : 1;
   const t0 = save.stamT || Date.now();
@@ -900,11 +901,7 @@ function show(n) {
 }
 
 const capNow = () => CAPS[save.life];
-function effOf(lv) {
-  const base = effLv(lv, save.legs);
-  const {power, speed, endur} = SprintClub.equippedBuffs(club());
-  return {power:base.power + power,speed:base.speed + speed,endur:base.endur + endur};
-}
+const effOf = lv => effLv(lv, save.legs);
 const effNow = () => effOf(save.lv);
 const allMaxed = () => save.lv.power >= capNow() && save.lv.speed >= capNow() && save.lv.endur >= capNow();
 function canBuyAny() {
@@ -972,6 +969,7 @@ function renderTrain() {
   $('trXp').textContent = save.coins;
   const cap = capNow();
   let h = '';
+  const gear = SprintClub.equippedBuffs(club());
   if (reborn) {
     h += '<div class="banner gold">Открыто: ' + SprintClub.perks[save.life-1] + ' · +' + SprintClub.rewards[save.life] + ' РП. Потолок прокачки вырос до ' + cap + ', монет идёт ×' + LIFE_MULT[save.life] + '.</div>';
   }
@@ -979,10 +977,10 @@ function renderTrain() {
   TRAIN_DEFS.forEach(def => {
     const lvl = save.lv[def.key];
     const max = lvl >= cap;
-    const now = statsFor(effNow());
+    const now = SprintClub.raceStats(statsFor(effNow()), gear);
     const nextLv = Object.assign({}, save.lv);
     nextLv[def.key] = Math.min(MAXL, lvl + 1);
-    const nxt = statsFor(effOf(nextLv));
+    const nxt = SprintClub.raceStats(statsFor(effOf(nextLv)), gear);
     const a = def.lines(now), b = def.lines(nxt);
     let segs = '';
     for (let i = 0; i < cap; i++) segs += '<i class="' + (i < lvl ? 'on' : '') + '"></i>';
@@ -1014,7 +1012,7 @@ function renderTrain() {
   }
   h += '<div class="tcard"><header><h3>Потенциал</h3><span class="lv">идеальный бег</span></header><table class="pot"><thead><tr><th></th><th>Сейчас</th><th>Рекорд</th></tr></thead><tbody>';
   DISTS.forEach(d => {
-    const tt = idealTime(effNow(), d);
+    const tt = idealTime(effNow(), d, gear);
     h += '<tr><th>' + d + ' м</th><td class="' + (tt < WR[d].t ? 'ok' : '') + '">' + tt.toFixed(2) + ' с</td><td class="dim">' + WR[d].t.toFixed(2) + ' с</td></tr>';
   });
   h += '</tbody></table><div class="tnote">Время при безупречном темпе и реакции 0.20 с. В реальном забеге оно хуже.</div></div>';
@@ -1135,9 +1133,10 @@ function startRace(dist, practice = '') {
     race.ghostSim={dt:0.1,xs:trace.xs,vEnd:0};
   }
   race.ghostOffset=0;
-  const pst = Object.assign({}, statsFor(effNow()));
+  race.gear = SprintClub.equippedBuffs(club());
+  const pst = SprintClub.raceStats(statsFor(effNow()), race.gear);
   race.s0 = stamNow();
-  race.need = NEED[dist] * (1 - 0.45 * erNow());
+  race.need = raceEnergy(dist, race.gear);
   race.faint = false;
   race.slowT = 0;
   if (race.s0 < race.need) pst.vmax *= 0.8 + 0.2 * (race.s0 / race.need);
@@ -1359,7 +1358,7 @@ function doFaint(why) {
   setTimeout(() => { if (tok === race.token && mode === 'race') showFaint(); }, 2300);
 }
 function recoveryText(){
-  const need=NEED[race.dist]*(1-.45*erNow());
+  const need=raceEnergy(race.dist, race.gear);
   return Math.round(stamNow()*100)+' % · до рекомендуемого запаса '+Math.ceil(Math.max(0,need-stamNow())*recSec())+' с';
 }
 function showFaint() {
@@ -1421,8 +1420,7 @@ function settle() {
   race.extra=SprintClub.settle(save,race.attempt,true,BASE_PAY[d]);
   const clean = race.cleanT / Math.max(0.1, race.totT);
   const pay = racePay(d, place, pb, clean, save.life);
-  const rate = SprintClub.equippedBuffs(club()).coins;
-  pay.gearBonus = rate ? Math.max(1, Math.round(pay.total * rate / 100)) : 0;
+  pay.gearBonus = SprintClub.sponsorBonus(pay.total, place, pb, race.gear);
   pay.total += pay.gearBonus;
   save.coins += pay.total;
   save.runs++;
@@ -1478,7 +1476,7 @@ function showResult(res) {
     rows.push([Math.min((i+1)*50,d)+' м',segment.toFixed(2)+' с'+(delta===null?'':' ('+(delta>0?'+':'')+delta.toFixed(2)+')')]);
   });
   if (p.pbB) rows.push(['Личный рекорд', '+' + p.pbB.toFixed(0)]);
-  if (p.gearBonus) rows.push(['Экипировка', '+' + p.gearBonus + ' М']);
+  if (p.gearBonus) rows.push(['Премия спонсора', '+' + p.gearBonus + ' М']);
   if (p.cleanB) rows.push(['Чистый темп 70%+', '+' + p.cleanB.toFixed(0)]);
   rows.push(['Силы перед реваншем', recoveryText()]);
   rows.push(['Бонус жизни', '×' + p.k]);
@@ -1672,7 +1670,13 @@ function jumpDone() {
   let banners = '';
   if (legend) banners += '<div class="banner gold">Все рекорды мира побиты. Ты легенда спринта.</div>';
   else if (d >= WR_JUMP.d) banners += '<div class="banner gold">Мировой рекорд побит</div>';
-  else if (pb && prev) banners += '<div class="banner">Личный рекорд: +' + ((d - prev) * 100).toFixed(0) + ' см</div>';
+  else if (pb && prev) {
+    const mm = (d - prev) * 1000;
+    const gain = mm < 0.1 ? 'менее 0,1 мм'
+      : mm < 10 ? '+' + mm.toFixed(1).replace('.', ',') + ' мм'
+      : '+' + Math.round(mm / 10) + ' см';
+    banners += '<div class="banner">Личный рекорд: ' + gain + '</div>';
+  }
   $('jmBanners').innerHTML = banners;
   $('jmRows').innerHTML = rowsHtml([
     ['Сила замаха', Math.round(J.q * 100) + ' %'],
@@ -2078,7 +2082,7 @@ $('toRope').addEventListener('click', () => {
   enterRope();
 });
 
-const clubUI=createClubUI({save:()=>save,dist:()=>selDist,base:d=>BASE_PAY[d],persist,signal:gunshot,practice:type=>startRace(selDist,type)});
+const clubUI=createClubUI({save:()=>save,dist:()=>selDist,base:d=>BASE_PAY[d],persist,signal:gunshot,practice:type=>startRace(selDist,type),beforeEquip:()=>stamSet(stamNow())});
 if(window.SprintUpdates){
   $('updateBtn').hidden=false;
   $('updateBtn').onclick=()=>window.SprintUpdates.manualCheck();
