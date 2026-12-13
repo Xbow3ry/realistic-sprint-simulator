@@ -63,11 +63,11 @@ public class Sprint extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) { return true; }
         });
         game.addJavascriptInterface(new Photos(), "SprintPhotos");
-        updates = new Updates(this);
-        game.addJavascriptInterface(updates, "SprintUpdates");
         android.widget.FrameLayout viewport = new android.widget.FrameLayout(this);
         viewport.setBackgroundColor(0xff0b1120);
         viewport.addView(game, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        updates = new Updates(this, viewport, game);
+        game.addJavascriptInterface(updates, "SprintUpdates");
         viewport.setOnApplyWindowInsetsListener((v, insets) -> {
             if (android.os.Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets safe = insets.getInsets(android.view.WindowInsets.Type.systemBars()
@@ -81,7 +81,6 @@ public class Sprint extends Activity {
         });
         setContentView(viewport);
         viewport.requestApplyInsets();
-        game.loadUrl("file:///android_asset/index.html");
         updates.check(false);
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -92,12 +91,22 @@ public class Sprint extends Activity {
     @Override public void onBackPressed() { gameBack(); }
 
     private void gameBack() {
+        if (updates.isBlocked()) {
+            finish();
+            return;
+        }
         game.evaluateJavascript("typeof window.sprintBack === 'function' && window.sprintBack()", result -> {
             if ("true".equals(result) && !isFinishing()) finish();
         });
     }
 
     @Override protected void onPause() { game.onPause(); super.onPause(); }
-    @Override protected void onResume() { super.onResume(); game.onResume(); }
+    @Override protected void onResume() {
+        super.onResume();
+        if (!updates.isBlocked()) {
+            game.onResume();
+            updates.check(false);
+        }
+    }
     @Override protected void onDestroy() { game.destroy(); super.onDestroy(); }
 }
