@@ -6,7 +6,6 @@
 
 [![Скачать на сайте](https://img.shields.io/badge/%E2%AC%87%20%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-%D0%BD%D0%B0%20%D1%81%D0%B0%D0%B9%D1%82%D0%B5-ff5a36?style=for-the-badge)](https://xbow3ry.github.io/realistic-sprint-simulator/)
 [![Скачиваний с сайта](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fabacus.jasoncameron.dev%2Fget%2Fxbow3ry-realistic-sprint-simulator%2Fdownloads&query=%24.value&label=%D1%81%D0%BA%D0%B0%D1%87%D0%B8%D0%B2%D0%B0%D0%BD%D0%B8%D0%B9%20%D1%81%20%D1%81%D0%B0%D0%B9%D1%82%D0%B0&color=ff5a36&style=for-the-badge)](https://xbow3ry.github.io/realistic-sprint-simulator/#download)
-[![Сайт](https://img.shields.io/badge/%D1%81%D0%B0%D0%B9%D1%82-%D0%BE%D0%BD%D0%BB%D0%B0%D0%B9%D0%BD-3DDC84)](https://xbow3ry.github.io/realistic-sprint-simulator/)
 [![Релиз](https://img.shields.io/github/v/release/Xbow3ry/realistic-sprint-simulator?include_prereleases&label=%D1%80%D0%B5%D0%BB%D0%B8%D0%B7&color=3DDC84)](https://github.com/Xbow3ry/realistic-sprint-simulator/releases/latest)
 [![Сборка](https://img.shields.io/github/actions/workflow/status/Xbow3ry/realistic-sprint-simulator/build-apk.yml?label=%D1%81%D0%B1%D0%BE%D1%80%D0%BA%D0%B0)](https://github.com/Xbow3ry/realistic-sprint-simulator/actions/workflows/build-apk.yml)
 [![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)](https://xbow3ry.github.io/realistic-sprint-simulator/#download)
