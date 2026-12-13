@@ -1745,7 +1745,7 @@ document.addEventListener('pointerdown', event => {
   const needsLeft = race.stadiumTaps < 5;
   race.stadiumTaps = left === needsLeft ? race.stadiumTaps + 1 : Number(left);
   if (race.stadiumTaps === 7) {
-    const bonus = 500;
+    const bonus = 500 * (save.life + 1);
     save.coins += bonus;
     persist();
     $('tip').textContent = '+' + bonus + ' монет';
