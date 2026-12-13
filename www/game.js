@@ -1745,9 +1745,10 @@ document.addEventListener('pointerdown', event => {
   const needsLeft = race.stadiumTaps < 5;
   race.stadiumTaps = left === needsLeft ? race.stadiumTaps + 1 : Number(left);
   if (race.stadiumTaps === 7) {
-    save.coins += 200;
+    const bonus = 500;
+    save.coins += bonus;
     persist();
-    $('tip').textContent = '+200 монет';
+    $('tip').textContent = '+' + bonus + ' монет';
     beep(880, 0.18, 'triangle', 0.12);
   }
 }, true);

@@ -25,7 +25,7 @@ final class Updates {
         if (busy) return;
         busy = true;
         new Thread(() -> {
-            try (InputStream input = open("update.json")) {
+            try (InputStream input = open("update.json?t=" + System.currentTimeMillis())) {
                 ByteArrayOutputStream data = new ByteArrayOutputStream();
                 copy(input, data, 16384);
                 JSONObject release = new JSONObject(data.toString("UTF-8"));
@@ -114,6 +114,7 @@ final class Updates {
         connection.setConnectTimeout(10000);
         connection.setReadTimeout(15000);
         connection.setUseCaches(false);
+        connection.setRequestProperty("Cache-Control", "no-cache");
         return connection.getInputStream();
     }
 
