@@ -10,6 +10,8 @@ const WR = {
   400: { t: 43.03, who: 'Уэйд ван Никерк, 2016' }
 };
 const WR_JUMP = { d: 3.71, who: 'Арне Тервааг, 1968' };
+const MIN_REACTION = 0.11;
+const RECORD_REBIRTH = 10;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const curve = (n, p) => 1 - Math.pow(1 - clamp(n, 0, 1), p);
 
@@ -80,8 +82,26 @@ function ghostSim(dist) {
   return sim;
 }
 
-function idealTime(lv, dist, gear) {
-  return simulate(SprintClub.raceStats(statsFor(lv), gear), dist, 0.2, 1).time;
+function competitiveStats(lv, dist, gear, life) {
+  const stats = SprintClub.raceStats(statsFor(lv), gear);
+  if (life >= RECORD_REBIRTH) return stats;
+
+  const target = WR[dist].t * (1 + (RECORD_REBIRTH - life) * 0.012) + 0.06;
+  if (simulate(stats, dist, MIN_REACTION, 1).time >= target) return stats;
+
+  let low = 0;
+  let high = stats.vmax;
+  for (let i = 0; i < 16; i++) {
+    stats.vmax = (low + high) / 2;
+    if (simulate(stats, dist, MIN_REACTION, 1).time >= target) low = stats.vmax;
+    else high = stats.vmax;
+  }
+  stats.vmax = low;
+  return stats;
+}
+
+function idealTime(lv, dist, gear, life) {
+  return simulate(competitiveStats(lv, dist, gear, life), dist, 0.2, 1).time;
 }
 
 class Sprinter {
@@ -1012,7 +1032,7 @@ function renderTrain() {
   }
   h += '<div class="tcard"><header><h3>Потенциал</h3><span class="lv">идеальный бег</span></header><table class="pot"><thead><tr><th></th><th>Сейчас</th><th>Рекорд</th></tr></thead><tbody>';
   DISTS.forEach(d => {
-    const tt = idealTime(effNow(), d, gear);
+    const tt = idealTime(effNow(), d, gear, save.life);
     h += '<tr><th>' + d + ' м</th><td class="' + (tt < WR[d].t ? 'ok' : '') + '">' + tt.toFixed(2) + ' с</td><td class="dim">' + WR[d].t.toFixed(2) + ' с</td></tr>';
   });
   h += '</tbody></table><div class="tnote">Время при безупречном темпе и реакции 0.20 с. В реальном забеге оно хуже.</div></div>';
@@ -1134,7 +1154,7 @@ function startRace(dist, practice = '') {
   }
   race.ghostOffset=0;
   race.gear = SprintClub.equippedBuffs(club());
-  const pst = SprintClub.raceStats(statsFor(effNow()), race.gear);
+  const pst = competitiveStats(effNow(), dist, race.gear, save.life);
   race.s0 = stamNow();
   race.need = raceEnergy(dist, race.gear);
   race.faint = false;
@@ -1198,7 +1218,7 @@ function raceTap(nowS) {
   if (!sprinter.started) {
     const rt = nowS - race.tGun;
     if (rt < 0.1) race.early = true;
-    race.rtEff = Math.max(0.11, rt - 0.08) + (race.early ? 0.2 : 0);
+    race.rtEff = Math.max(MIN_REACTION, rt - 0.08) + (race.early ? 0.2 : 0);
   }
   if(!sprinter.started) race.attempt.cleanStart=!race.early;
   const tap=sprinter.tap(nowS);
@@ -1433,7 +1453,7 @@ function settle() {
     }
   });
   const beat = T < WR[d].t;
-  const wr = beat && save.life === 10;
+  const wr = beat && save.life >= RECORD_REBIRTH;
   if (wr) {save.wr[d] = true; club().cup ||= d+' м · '+T.toFixed(2)+' с';}
   const legend = wr ? checkLegend() : false;
   persist();
