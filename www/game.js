@@ -1733,16 +1733,15 @@ function tick(ms) {
 tick.last = performance.now();
 
 const padEl = $('pad');
-$('s-race').addEventListener('pointerdown', event => {
-  if (!event.isPrimary || event.button !== 0 || event.target.closest('button')) return;
-  if (race.dist !== 60 || race.state !== 'run' || !sprinter.started || race.attempt.practice || race.stadiumTaps >= 7) return;
+document.addEventListener('pointerdown', event => {
+  if (!event.isPrimary || event.button !== 0) return;
+  if (activeScreen !== 'race' || race.dist !== 60 || race.state !== 'run' || race.attempt.practice || race.stadiumTaps >= 7) return;
 
-  const bounds = $('s-race').getBoundingClientRect();
-  const x = (event.clientX - bounds.left) / bounds.width;
-  const y = (event.clientY - bounds.top) / bounds.height;
-  if (y < 0 || y > 0.35 || (x > 0.24 && x < 0.76)) return;
+  const x = event.clientX / window.innerWidth;
+  const trackBottom = document.querySelector('#s-race .tempo').getBoundingClientRect().top;
+  if (event.clientY < 0 || event.clientY >= trackBottom || (x > 0.30 && x < 0.70)) return;
 
-  const left = x <= 0.24;
+  const left = x <= 0.30;
   const needsLeft = race.stadiumTaps < 5;
   race.stadiumTaps = left === needsLeft ? race.stadiumTaps + 1 : Number(left);
   if (race.stadiumTaps === 7) {
@@ -1751,7 +1750,7 @@ $('s-race').addEventListener('pointerdown', event => {
     $('tip').textContent = '+200 монет';
     beep(880, 0.18, 'triangle', 0.12);
   }
-});
+}, true);
 padEl.addEventListener('pointerdown', e => {
   e.preventDefault();
   raceTap(performance.now() / 1000);
