@@ -67,4 +67,4 @@ npx serve www
 - `site/` и `index.html` — сайт и калькулятор темпа.
 - [Канал публикации APK](docs/android-preview.md).
 
-Сделал [Xbow3ry](https://github.com/Xbow3ry).
+Сделано с ❤️ и ☕. (вайбкодинг присутствует)
