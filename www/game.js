@@ -82,22 +82,30 @@ function ghostSim(dist) {
   return sim;
 }
 
-function competitiveStats(lv, dist, gear, life) {
-  const stats = SprintClub.raceStats(statsFor(lv), gear);
-  if (life >= RECORD_REBIRTH) return stats;
-
-  const target = WR[dist].t * (1 + (RECORD_REBIRTH - life) * 0.012) + 0.06;
-  if (simulate(stats, dist, MIN_REACTION, 1).time >= target) return stats;
-
+function limitTopSpeed(stats, dist, reaction, efficiency, target) {
+  if (simulate(stats, dist, reaction, efficiency).time >= target) return stats;
   let low = 0;
   let high = stats.vmax;
   for (let i = 0; i < 16; i++) {
     stats.vmax = (low + high) / 2;
-    if (simulate(stats, dist, MIN_REACTION, 1).time >= target) low = stats.vmax;
+    if (simulate(stats, dist, reaction, efficiency).time >= target) low = stats.vmax;
     else high = stats.vmax;
   }
   stats.vmax = low;
   return stats;
+}
+
+function competitiveStats(lv, dist, gear, life) {
+  const stats = SprintClub.raceStats(statsFor(lv), gear);
+  if (life >= RECORD_REBIRTH) return stats;
+  const target = WR[dist].t * (1 + (RECORD_REBIRTH - life) * 0.012) + 0.06;
+  return limitTopSpeed(stats, dist, MIN_REACTION, 1, target);
+}
+
+function rivalSim(levels, dist, reaction, efficiency) {
+  const target = WR[dist].t * 1.01 + reaction - MIN_REACTION;
+  const stats = limitTopSpeed(statsFor(levels), dist, reaction, efficiency, target);
+  return simulate(stats, dist, reaction, efficiency);
 }
 
 function idealTime(lv, dist, gear, life) {
@@ -1135,9 +1143,8 @@ function startRace(dist, practice = '') {
     const build={height:.92+Math.random()*.16,width:.87+Math.random()*.24,style:Math.floor(Math.random()*3),hair:[0x221910,0x503321,0xa07743][Math.floor(Math.random()*3)]};
     const shirt=new THREE.Color(RIVAL_SHIRTS[i]).offsetHSL((Math.random()-.5)*.25,0,(Math.random()-.5)*.08);
     const runner = makeRunner({shirt,skin:skins[i % skins.length],build});
-    const st = statsFor(rivalLevels(avg, mults[i]));
     const rt = 0.17 + Math.random() * 0.14;
-    const sim = simulate(st, dist, rt, 0.9 + Math.random() * 0.08);
+    const sim = rivalSim(rivalLevels(avg, mults[i]), dist, rt, 0.9 + Math.random() * 0.08);
     runner.root.position.set(laneX(lane), 0, RUN_OFFSET);
     return { runner, sim, rt, lane };
   });
