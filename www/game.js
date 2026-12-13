@@ -1091,6 +1091,7 @@ function startRace(dist, practice = '') {
   fxRoll();
   race.token++;
   race.dist = dist;
+  race.stadiumTaps = 0;
   const c = club();
   race.attempt = {dist, practice, date:SprintClub.daily(c,SprintClub.dateKey(),save.unlocked).date, cleanStart:false, precise:0, lateSteps:0};
   race.samples = [0];
@@ -1732,6 +1733,25 @@ function tick(ms) {
 tick.last = performance.now();
 
 const padEl = $('pad');
+$('s-race').addEventListener('pointerdown', event => {
+  if (!event.isPrimary || event.button !== 0 || event.target.closest('button')) return;
+  if (race.dist !== 60 || race.state !== 'run' || !sprinter.started || race.attempt.practice || race.stadiumTaps >= 7) return;
+
+  const bounds = $('s-race').getBoundingClientRect();
+  const x = (event.clientX - bounds.left) / bounds.width;
+  const y = (event.clientY - bounds.top) / bounds.height;
+  if (y < 0 || y > 0.35 || (x > 0.24 && x < 0.76)) return;
+
+  const left = x <= 0.24;
+  const needsLeft = race.stadiumTaps < 5;
+  race.stadiumTaps = left === needsLeft ? race.stadiumTaps + 1 : Number(left);
+  if (race.stadiumTaps === 7) {
+    save.coins += 200;
+    persist();
+    $('tip').textContent = '+200 монет';
+    beep(880, 0.18, 'triangle', 0.12);
+  }
+});
 padEl.addEventListener('pointerdown', e => {
   e.preventDefault();
   raceTap(performance.now() / 1000);
