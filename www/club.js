@@ -3,11 +3,30 @@ const SprintClub = (() => {
   const rewards = [0,2,2,2,2,3,3,3,3,4,6];
   const perks = ['Клуб спринтеров','Стартовые колодки','Призрак рекорда','Фотофиниш','Вечерняя сессия','Тренер по темпу','Финишная дуэль','Своя трибуна','Тренировка с чемпионом','Золотая дорожка'];
   const goods = [
-    ['Форма','Бордовая',2,'#a83553'],['Форма','Мятная',2,'#6be3bd'],['Форма','Графитовая',2,'#586679'],
-    ['Шиповки','Янтарные',3,'#ffac38'],['Шиповки','Кобальтовые',3,'#486ee6'],
-    ['Жест','Руки вверх',4],['Жест','Поклон трибуне',4],
-    ['Дорожка','Терракота',5,'#ffa07c'],['Дорожка','Синий лёд',5,'#81c7ff']
+    ['Форма','Бордовая',2,'#a83553',{power:1}],
+    ['Форма','Мятная',2,'#6be3bd',{endur:1}],
+    ['Форма','Графитовая',2,'#586679',{speed:1}],
+    ['Шиповки','Янтарные',3,'#ffac38',{power:2}],
+    ['Шиповки','Кобальтовые',3,'#486ee6',{speed:2}],
+    ['Жест','Руки вверх',4,null,{coins:3}],
+    ['Жест','Поклон трибуне',4,null,{coins:3}],
+    ['Дорожка','Терракота',5,'#ffa07c',{coins:5}],
+    ['Дорожка','Синий лёд',5,'#81c7ff',{coins:5}]
   ];
+  const buffNames = {power:'к силе',speed:'к скорости',endur:'к выносливости',coins:'к монетам за финиш'};
+  function buffText(item) {
+    const [[stat, value]] = Object.entries(item[4]);
+    return '+' + value + (stat === 'coins' ? '% ' : ' ур. ') + buffNames[stat];
+  }
+  function equippedBuffs(c) {
+    const total = {power:0,speed:0,endur:0,coins:0};
+    for (const [slot, id] of Object.entries(c.wear)) {
+      const item = goods[id];
+      if (item?.[0] !== slot || !c.owned.includes(id)) continue;
+      for (const [stat, value] of Object.entries(item[4])) total[stat] += value;
+    }
+    return total;
+  }
   const goals = [2,3,10];
   const jobGoals=[2,3,12];
   const jobs=['Финишировать','Чистые старты','Точные шаги во второй половине'];
@@ -56,5 +75,5 @@ const SprintClub = (() => {
     if(c.wear[item[0]]===id)delete c.wear[item[0]];
     else c.wear[item[0]]=id;
   }
-  return {rewards,perks,goods,goals,tasks,jobs,jobGoals,sync,dateKey,daily,settle,equip};
+  return {rewards,perks,goods,buffText,equippedBuffs,goals,tasks,jobs,jobGoals,sync,dateKey,daily,settle,equip};
 })();

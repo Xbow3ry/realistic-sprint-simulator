@@ -20,7 +20,7 @@ function createClubUI(api) {
         const [group,name,price,color]=C.goods[preview];
         const owned=c.owned.includes(preview);
         const detail=color?'<i class="swatch large" style="background:'+color+'"></i>':(preview===5?'Обе руки над головой':'Наклон к зрителям');
-        html+=card(group+' · '+name,detail+'<p>'+(owned?'В коллекции':'Цена '+price+' РП · '+(c.rp>=price?'останется '+(c.rp-price)+' РП':'не хватает '+(price-c.rp)+' РП'))+'</p>'+button('confirm',owned?(c.wear[group]===preview?'Снять':'Надеть'):'Купить и надеть',!owned&&c.rp<price));
+        html+=card(group+' · '+name,detail+'<p>'+C.buffText(C.goods[preview])+'</p><p>'+(owned?'В коллекции':'Цена '+price+' РП · '+(c.rp>=price?'останется '+(c.rp-price)+' РП':'не хватает '+(price-c.rp)+' РП'))+'</p>'+button('confirm',owned?(c.wear[group]===preview?'Снять':'Надеть'):'Купить и надеть',!owned&&c.rp<price));
       }
       html+=card('Экипировка',s.life?C.goods.map(([group,name,price,color],i)=>{
         const owned=c.owned.includes(i);
