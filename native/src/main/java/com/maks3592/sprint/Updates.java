@@ -5,6 +5,9 @@ import android.content.*;
 import android.content.pm.*;
 import android.net.ConnectivityManager;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.JavascriptInterface;
@@ -24,11 +27,17 @@ import org.json.JSONObject;
 final class Updates {
     private static final String ROOT = "https://github.com/Xbow3ry/realistic-sprint-simulator/releases/download/android-preview/";
     private static final String APK = "RealisticSprintSimulator-Preview.apk";
+    private static final long REMINDER_INTERVAL = 300_000;
     private final Activity activity;
     private final WebView game;
     private final LinearLayout gate;
     private final TextView statusText;
     private final Button action;
+    private final Button offline;
+    private final Handler reminders = new Handler(Looper.getMainLooper());
+    private final Runnable reminder = this::remind;
+    private boolean foreground;
+    private long nextReminder;
     private boolean loaded;
     private volatile boolean busy;
 
@@ -49,11 +58,40 @@ final class Updates {
         action = new Button(activity);
         action.setAllCaps(false);
         gate.addView(action);
+        offline = new Button(activity);
+        offline.setAllCaps(false);
+        offline.setText("Играть офлайн");
+        offline.setOnClickListener(view -> openGame());
+        gate.addView(offline);
         viewport.addView(gate, new FrameLayout.LayoutParams(-1, -1));
         game.setVisibility(View.GONE);
     }
 
     boolean isBlocked() { return gate.getVisibility() == View.VISIBLE; }
+
+    void resumeReminders() {
+        foreground = true;
+        scheduleReminder();
+    }
+
+    void pauseReminders() {
+        foreground = false;
+        reminders.removeCallbacks(reminder);
+    }
+
+    private void scheduleReminder() {
+        reminders.removeCallbacks(reminder);
+        if (foreground && !isBlocked()) {
+            reminders.postDelayed(reminder, Math.max(0L, nextReminder - SystemClock.elapsedRealtime()));
+        }
+    }
+
+    private void remind() {
+        if (!foreground || isBlocked()) return;
+        nextReminder = SystemClock.elapsedRealtime() + REMINDER_INTERVAL;
+        scheduleReminder();
+        check(false);
+    }
 
     private void showGate(String text, String label, Runnable handler) {
         if (activity.isFinishing() || activity.isDestroyed()) return;
@@ -63,7 +101,9 @@ final class Updates {
         action.setVisibility(handler == null ? View.GONE : View.VISIBLE);
         action.setText(label);
         action.setOnClickListener(handler == null ? null : view -> handler.run());
+        offline.setVisibility(handler == null ? View.GONE : View.VISIBLE);
         gate.setVisibility(View.VISIBLE);
+        scheduleReminder();
     }
 
     private void openGame() {
@@ -75,11 +115,22 @@ final class Updates {
             loaded = true;
             game.loadUrl("file:///android_asset/index.html");
         }
+        nextReminder = SystemClock.elapsedRealtime() + REMINDER_INTERVAL;
+        scheduleReminder();
     }
 
-    private void requireUpdate(int version, String name, String hash) {
-        showGate("Доступно обязательное обновление\nВерсия " + name,
-            "Скачать и установить", () -> download(version, hash));
+    private void offerUpdate(String text, String label, Runnable action, boolean manual) {
+        if (activity.isFinishing() || activity.isDestroyed()) return;
+        if (isBlocked() || manual) {
+            showGate(text, label, action);
+            return;
+        }
+        if (!foreground) return;
+        game.evaluateJavascript("!!document.querySelector('#s-race:not([hidden]),#s-jump:not([hidden]),#s-rope:not([hidden])')", active -> {
+            if (!foreground || activity.isFinishing() || activity.isDestroyed()) return;
+            if ("true".equals(active)) message("Доступно обновление. Проверь его в меню «Клуб».");
+            else showGate(text, label, action);
+        });
     }
 
     private SharedPreferences updateState() {
@@ -129,7 +180,8 @@ final class Updates {
                 if (version < knownVersion) throw new IOException("Outdated update metadata");
                 if (version > knownVersion) state.edit().putInt("required_version", version).commit();
                 String name = release.optString("versionName", String.valueOf(version));
-                activity.runOnUiThread(() -> requireUpdate(version, name, hash));
+                activity.runOnUiThread(() -> offerUpdate("Доступно обновление\nВерсия " + name,
+                    "Скачать и установить", () -> download(version, hash), manual));
             } catch (Exception failure) {
                 activity.runOnUiThread(() -> handleCheckFailure(manual));
             } finally { busy = false; }
@@ -138,8 +190,8 @@ final class Updates {
 
     private void handleCheckFailure(boolean manual) {
         if (hasKnownUpdate()) {
-            showGate("Доступно обязательное обновление. Подключись к интернету.",
-                "Повторить проверку", () -> check(false));
+            offerUpdate("Доступно обновление. Подключись к интернету, чтобы скачать его.",
+                "Повторить проверку", () -> check(false), manual);
         } else {
             if (isBlocked()) openGame();
             if (manual) message("Не удалось проверить обновление");
